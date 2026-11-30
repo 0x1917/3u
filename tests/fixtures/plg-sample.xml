@@ -1,0 +1,25 @@
+<?xml version="1.0" standalone="yes"?>
+<!DOCTYPE PLUGIN [
+<!ENTITY name "user.scripts">
+<!ENTITY author "Andrew Zawadzki">
+<!ENTITY version "2026.10.05">
+<!ENTITY md5 "a4a3283514a437055fc692bd4f42c713">
+<!ENTITY launch "Settings/Userscripts">
+<!ENTITY plugdir "/usr/local/emhttp/plugins/&name;">
+<!ENTITY github "Squidly271/user.scripts">
+<!ENTITY pluginURL "https://raw.githubusercontent.com/&github;/master/plugins/&name;.plg">
+]>
+<PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;"
+        pluginURL="&pluginURL;" min="6.3.3" icon="file-text-o" category="Tools"
+        support="https://forums.unraid.net/topic/48286-plugin-user-scripts/">
+  <CHANGES>###2026.10.05
+  - Fix: scheduler misses DST transitions
+  - Change: rewritten cron editor
+###2026.09.21
+  - Add: new script flags
+  - Fix: minor typos</CHANGES>
+  <FILE Name="/boot/config/plugins/&name;/&name;-&version;-x86_64-1.txz" Run="upgradepkg --install-new">
+    <URL>https://raw.githubusercontent.com/&github;/master/archive/&name;-&version;-x86_64-1.txz</URL>
+    <MD5>&md5;</MD5>
+  </FILE>
+</PLUGIN>

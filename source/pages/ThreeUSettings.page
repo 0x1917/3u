@@ -1,0 +1,23 @@
+Menu="ThreeU:3"
+Title="Settings"
+Tabs="true"
+---
+<?php /* 3U settings tab. threeu-settings.js builds the form into #threeu-settings;
+         the brand lockup stays outside it, because a repaint replaces its content. */ ?>
+<link type="text/css" rel="stylesheet" href="<?php autov('/plugins/3u/sheets/threeu.css'); ?>">
+<script src="<?php autov('/plugins/3u/javascript/threeu.js'); ?>" charset="utf-8"></script>
+<script src="<?php autov('/plugins/3u/javascript/threeu-settings.js'); ?>" charset="utf-8"></script>
+
+<div class="threeu threeu-settings-head">
+  <div class="threeu-brand">
+    <img class="thu-logo" src="<?php echo autov('/plugins/3u/3u.png'); ?>" alt="">
+    <div>
+      <div class="threeu-title">Settings</div>
+      <div class="threeu-sub">Unraid Update Utility</div>
+    </div>
+  </div>
+</div>
+
+<div class="threeu threeu-settings" id="threeu-settings">
+  <div class="threeu-skeleton">Loading settings…</div>
+</div>

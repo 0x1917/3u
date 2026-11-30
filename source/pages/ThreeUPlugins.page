@@ -1,0 +1,38 @@
+Menu="ThreeU:2"
+Title="Plugins"
+Tabs="true"
+---
+<?php /* 3U plugins tab: a thin shell; threeu.js renders it from api.php,
+         including both Update selected controls (toolbar and footer). */ ?>
+<link type="text/css" rel="stylesheet" href="<?php autov('/plugins/3u/sheets/threeu.css'); ?>">
+<script src="<?php autov('/plugins/3u/javascript/threeu.js'); ?>" charset="utf-8"></script>
+
+<div class="threeu" id="threeu-tab-plugins">
+  <div class="threeu-tablebar" id="threeu-bar-plugins">
+    <div class="thu-left">
+      <label class="thu-view-wrap" title="Which rows to list: rows with a valid update (default), rows 3U is not offering, rows with no update source, rows with an error, the rows you ignored, or every detected row">
+        <select class="thu-view">
+          <option value="updates">Updates</option>
+          <option value="notoffered">Not offered</option>
+          <option value="nosource">No source</option>
+          <option value="errors">Errors</option>
+          <option value="ignored">Ignored</option>
+          <option value="all">All</option>
+        </select>
+      </label>
+    </div>
+    <div class="thu-bar-actions">
+      <button type="button" class="thu-btn thu-refresh" title="Check for updates"><i class="fa fa-refresh"></i></button>
+      <button type="button" class="thu-btn thu-btn-primary thu-updateall thu-toolbar-update" disabled title="Select the plugins to update first">
+        <i class="fa fa-cloud-download"></i><span class="thu-updateall-label"> Update selected (0)</span>
+      </button>
+      <span class="threeu-sub thu-updated">Last updated at -</span>
+    </div>
+  </div>
+  <div id="threeu-table-plugins"><div class="threeu-skeleton">Loading plugin update status…</div></div>
+  <div class="threeu-footbar" id="threeu-foot-plugins">
+    <button type="button" class="thu-btn thu-btn-primary thu-updateall thu-updateall-big" disabled title="Select the plugins to update first">
+      <i class="fa fa-cloud-download"></i><span class="thu-updateall-label"> Update selected (0)</span>
+    </button>
+  </div>
+</div>

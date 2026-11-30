@@ -1,0 +1,6 @@
+#!/bin/bash
+ROOT="$(cd "$(dirname "$0")" && pwd)/php-root"
+LD_LIBRARY_PATH="$ROOT/usr/lib/x86_64-linux-gnu" \
+  exec "$ROOT/usr/bin/php8.4" \
+    -d extension_dir="$ROOT/usr/lib/php/20240924" \
+    -d extension=simplexml -d extension=dom -d extension=curl "$@"

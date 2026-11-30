@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "plugins":    { "ignored": [] },
+  "containers": { "ignored": [] },
+  "schedule":   { "preset": "daily", "cron": "0 3 * * *" },
+  "autoUpdate": { "plugins": true, "containers": true },
+  "notify": {
+    "enabled": false,
+    "bitmask": 5
+  },
+  "releaseAge": { "pluginMinDays": 0, "imageMinDays": 0 },
+  "github":     { "token": "" }
+}

@@ -1,0 +1,224 @@
+#!/usr/bin/php -q
+<?php
+/**
+ * 3U — CLI runner, one for the GUI and cron. A trailing `nchan` argument (from
+ * StartCommand) sends narration to the nchan channel. Every line has the shape
+ * `ts:level:3u: message` and a run ends with `DONE <mode>` (docs/api.md).
+ *
+ * Exit codes: 0 ok · 1 usage · 2 busy (lock held) · 3 partial failures ·
+ * 4 docker/network down.
+ *
+ * Usage:
+ *   3u check [--auto]
+ *   3u update plugin <name>.plg
+ *   3u update container <name>
+ *   3u update-all plugins|containers [--force | --only <id,id,...>]
+ *   3u cron
+ *   3u selftest
+ *   3u advise [--notify]
+ *   3u version
+ */
+
+require_once __DIR__ . '/../include/helpers.php';
+foreach (glob(__DIR__ . '/../include/*.php') as $f) require_once $f;
+
+/** End the run: `DONE <mode>` exactly (the frontend keys on it), then the human summary. */
+function threeu_done(string $mode, int $code = 0, string $summary = ''): void {
+    $msg = "DONE {$mode}";
+    if ($summary !== '') $msg .= ": {$summary}";
+    threeu_log('info', $msg);
+    exit($code);
+}
+
+// read the trailing `nchan` from the raw argv, before the filter below drops it
+define('THREEU_NCHAN', ($argv[$argc - 1] ?? '') === 'nchan');
+
+$argv = array_values(array_filter($argv, function ($a, $i) use (&$argc) {
+    return !($a === 'nchan' || $i === 0); // drop self + the StartCommand token
+}, ARRAY_FILTER_USE_BOTH));
+$argc = count($argv);
+$cmd = $argv[0] ?? '';
+
+$P = threeu_paths();
+
+switch ($cmd) {
+case 'check': {
+    $auto = in_array('--auto', array_slice($argv, 1), true);
+    $check = new Check();
+    $code = $check->run($auto);
+    exit($code);
+}
+
+case 'update': {
+    $what = $argv[1] ?? '';
+    $id = $argv[2] ?? '';
+    if (!in_array($what, ['plugin', 'container'], true) || !Updater::validId($id)) {
+        fwrite(STDERR, "usage: 3u update plugin <name>.plg|container <name>\n");
+        exit(1);
+    }
+    $lock = threeu_lock($P['lockFile']);
+    if ($lock === false) {
+        threeu_log('warn', sprintf('busy (pid %d)', threeu_running_pid($P)));
+        exit(2);
+    }
+    // an id must be one the last check listed: never a stale or forged one
+    $scope = $what === 'plugin' ? 'plugins' : 'containers';
+    $known = threeu_json_read($P['stateFile'])[$scope] ?? [];
+    if (!is_array($known) || !array_key_exists($id, $known)) {
+        threeu_log('error', "{$id} is not in the last check's {$what} list; run a check first");
+        threeu_done('update', 1, 'nothing was updated');
+    }
+    $updater = new Updater();
+    $r = $what === 'plugin' ? $updater->updatePlugin($id) : $updater->updateContainer($id);
+    $skipped = ($r['skipped'] ?? false) ? [$id] : [];
+    $updated = ($r['ok'] && !$skipped) ? [$id] : [];
+    $failures = $r['ok'] ? [] : [$id => ['exit' => (int)($r['exit'] ?? 0),
+                                         'reason' => (string)($r['reason'] ?? '')]];
+    if ($updated) { threeu_log('info', "updated {$id}"); }
+    Updater::report([$id], $updated, $skipped, $failures);
+    // no re-check after an update: the GUI drops the row on its `updated <id>` line,
+    // and recordRun reconciles the attempted rows from local files
+    $updater->recordRun('update', [$what => [$id]], $updated, $skipped, $failures);
+    // a failed single update is exit 3, not a success
+    threeu_done('update', $r['ok'] ? 0 : 3,
+                Updater::doneSummary([$id], $updated, $skipped, $failures));
+}
+
+case 'update-all': {
+    $what = $argv[1] ?? '';
+    $rest = array_slice($argv, 2);
+    // --force: the GUI's confirmed "update everything in this tab", so no policy filter
+    $force = in_array('--force', $rest, true);
+    // --only: exactly the ids the GUI sent, which is how an ignored or held item is updated on request
+    $onlyAt = array_search('--only', $rest, true);
+    $only = $onlyAt === false ? null : (string)($rest[$onlyAt + 1] ?? '');
+    if (!in_array($what, ['plugins', 'containers'], true) || ($only !== null && $force)) {
+        fwrite(STDERR, "usage: 3u update-all plugins|containers [--force | --only <id,id,...>]\n");
+        exit(1);
+    }
+    $lock = threeu_lock($P['lockFile']);
+    if ($lock === false) {
+        threeu_log('warn', sprintf('busy (pid %d)', threeu_running_pid($P)));
+        exit(2);
+    }
+    // flagged and actionable rows; the age hold gates the automatic phase only
+    $config = new Config($P['defaultsFile'], $P['settingsFile']);
+    $settings = $config->load();
+    $state = threeu_json_read($P['stateFile']) ?? [];
+    $rows = [];
+    $unmanaged = 0;
+    $unknown = 0;
+    $type = $what === 'plugins' ? 'plugin' : 'container';
+    if ($only !== null) {
+        // an id must be in this tab's stored list; a stale or forged one is counted as not listed
+        foreach (explode(',', $only) as $id) {
+            $id = trim($id);
+            if ($id === '') continue;
+            if (!Updater::validId($id) || !array_key_exists($id, $state[$what] ?? [])) { $unknown++; continue; }
+            $rows[$id] = $state[$what][$id];
+        }
+    } elseif ($force) {
+        // every listed entry, whatever its eligibility: per-item failures are the report
+        $rows = $state[$what] ?? [];
+    } else {
+        foreach ($state[$what] ?? [] as $id => $row) {
+            $pol = Policy::evaluate(Check::policyItem($type, $id, $row), $settings, time());
+            if (!($row['available'] ?? false)) continue;
+            if (!$pol['actionable']) { $unmanaged++; continue; }
+            if ($pol['flagged']) $rows[$id] = $row;
+        }
+    }
+    $ids = array_keys($rows);
+    $updater = new Updater();
+    if ($what === 'plugins') {
+        $r = $updater->updatePlugins($ids);
+    } else {
+        $r = $updater->updateContainers($ids);
+    }
+    $updated = $r['updated'] ?? [];
+    $skipped = $r['skipped'] ?? [];
+    $failures = [];
+    foreach ($r['failures'] ?? [] as $fid) {
+        $failures[$fid] = $r['reasons'][$fid] ?? ['exit' => 0, 'reason' => ''];
+    }
+    // report what succeeded and what failed, never the attempted set as updated
+    $msg = '';
+    if ($updated) $msg .= 'updated ' . implode(', ', $updated);
+    elseif ($failures) $msg .= 'updated none';
+    else $msg .= 'nothing to update';
+    if ($failures) $msg .= '; ' . count($failures) . ' failed (' . implode(', ', array_keys($failures)) . ')';
+    if ($skipped) $msg .= '; ' . count($skipped) . ' already up to date';
+    if ($unmanaged) $msg .= "; skipped {$unmanaged} (unmanaged)";
+    if ($unknown) $msg .= "; skipped {$unknown} (not listed)";
+    threeu_log('info', $msg);
+    Updater::report($ids, $updated, $skipped, $failures);
+    // reconcile the attempted rows locally and record lastUpdate, the trace a failure leaves
+    $updater->recordRun('update-all', [$what === 'plugins' ? 'plugin' : 'container' => $ids],
+                        $updated, $skipped, $failures);
+    threeu_done('update-all', $failures ? 3 : 0,
+                Updater::doneSummary($ids, $updated, $skipped, $failures));
+}
+
+case 'cron': {
+    $config = new Config($P['defaultsFile'], $P['settingsFile']);
+    $settings = $config->load();
+    $cron = new Cron($P['cronFile']);
+    $line = Cron::lineFor($settings);
+    if ($line === null) {
+        fwrite(STDERR, "invalid schedule in settings\n");
+        exit(1);
+    }
+    $changed = $cron->install($cron->jobLine($line));
+    if ($changed === false) {
+        fwrite(STDERR, "cron schedule write failed: {$line}\n");
+        exit(1);
+    }
+    threeu_logger($changed === true ? 'cron schedule installed: ' . $line : 'cron unchanged: ' . $line);
+    exit(0);
+}
+
+case 'selftest': {
+    $fail = 0;
+    $say = function (string $what, bool $ok) use (&$fail) {
+        threeu_log($ok ? 'info' : 'error', sprintf('selftest: %-22s %s', $what, $ok ? 'OK' : 'FAIL'));
+        if (!$ok) $fail++;
+    };
+    foreach (['stateDir', 'flashDir'] as $k) {
+        $dir = $P[$k];
+        if (!is_dir($dir)) @mkdir($dir, 0755, true);
+        $say("writable {$k}", is_dir($dir) && is_writable($dir));
+    }
+    $inv = new Inventory();
+    $say('network up', (new Check())->selftestNetwork());
+    $say('docker up', $inv->dockerUp());
+    // information, not a prerequisite: 3U works with or without CA Auto Update
+    threeu_log('info', sprintf('selftest: %-22s %s', 'CA Auto Update', is_file($P['caPlugin']) ? 'installed' : 'not installed'));
+    $say('notify script present', is_file($P['notifyScript']));
+    exit($fail ? 3 : 0);
+}
+
+case 'advise': {
+    // what 3U does, and the other update tools it covers; --notify sends it (the first install does)
+    $others = threeu_other_updaters($P);
+    [$desc, $detail] = Notify::installedText($others);
+    threeu_pub($desc . "\n" . ($detail !== '' ? "\n{$detail}\n" : ''));
+    if (in_array('--notify', $argv, true)) {
+        $settings = (new Config($P['defaultsFile'], $P['settingsFile']))->load();
+        (new Notify($settings, null, null, $P))->installed($others);
+    }
+    exit(0);
+}
+
+case 'version':
+    threeu_pub('3u ' . THREEU_VERSION . "\n");
+    exit(0);
+
+default:
+    fwrite(STDERR, "usage: 3u check [--auto] | update plugin|container <id> | update-all plugins|containers [--force | --only <ids>] | cron | selftest | advise [--notify] | version\n");
+    exit(1);
+}
+
+/** Best-effort pid of a concurrent 3U run for the busy notice. */
+function threeu_running_pid(array $P): int {
+    return threeu_lock_holder($P['lockFile']);
+}

@@ -1,0 +1,51 @@
+#!/usr/bin/php -q
+<?php
+/**
+ * 3U — Pull a container's image the way update_container does, and say what
+ * Docker answered.
+ *
+ *   pull-image <container>
+ *
+ * update_container reports a failed pull only to the webGUI's live log and
+ * exits 0, so nothing keeps the reason. This runs the same first steps (the
+ * user template, its Repository, DockerClient::pullImage) and stops there:
+ * update_container then finds the image present and only recreates.
+ *
+ * Exit 0: pulled. 1: Docker refused the pull; the last line is its error.
+ * 2: nothing to compare (no Unraid Docker manager, no template).
+ */
+$name = $argv[1] ?? '';
+if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/', $name)) {
+    fwrite(STDERR, "usage: pull-image <container>\n");
+    exit(2);
+}
+$docroot = '/usr/local/emhttp';
+$client = "$docroot/plugins/dynamix.docker.manager/include/DockerClient.php";
+if (!is_file($client)) { echo "Unraid's Docker manager is not installed\n"; exit(2); }
+
+// the globals update_container sets before xmlToCommand reads them
+require_once "$docroot/webGui/include/Wrappers.php";
+extract(parse_plugin_cfg('dynamix', true));
+require_once $client;
+$var = parse_ini_file('/var/local/emhttp/var.ini');
+$custom = DockerUtil::custom();
+$subnet = DockerUtil::network($custom);
+$cpus = DockerUtil::cpus();
+
+$tmpl = (new DockerTemplates())->getUserTemplate($name);
+if (!$tmpl) { echo "no Unraid template for $name\n"; exit(2); }
+[, , $image] = xmlToCommand($tmpl);
+if (!preg_match('/:\S+$/', $image)) $image .= ':latest';
+
+echo "pulling $image\n";
+$error = '';
+(new DockerClient())->pullImage($image, function ($line) use (&$error) {
+    $msg = json_decode($line, true);
+    if (!is_array($msg)) return;
+    if (isset($msg['error'])) { $error = (string)$msg['error']; return; }
+    // per-layer progress is noise; the lines with no layer id are the summary
+    $status = (string)($msg['status'] ?? '');
+    if ($status !== '' && empty($msg['id'])) echo $status, "\n";
+});
+if ($error !== '') { echo "pull failed: $error\n"; exit(1); }
+exit(0);

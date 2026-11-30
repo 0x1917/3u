@@ -1,0 +1,161 @@
+# Publish the plugin that `build.yml` built and tested.
+#
+# Chained with `workflow_run`: when a build completes, this downloads that run's
+# artifact, checks it is the package the manifest describes, tags the build's
+# commit with the version, and creates the GitHub release with 3u.plg and the
+# .txz attached. 3u.plg's pluginURL reads releases/latest/download/3u.plg and
+# its package URL reads releases/download/<version>/. Nothing here builds.
+#
+# This job holds a write token, so it runs only code already on master; the
+# build run's commit is used as data alone, as the target of the tag.
+
+name: publish
+
+on:
+  workflow_run:
+    workflows: [build]
+    types: [completed]
+  # Re-publish a specific build run: pass its run id.
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: "The build run ID to publish (Actions > build > the run > the ID in the URL)."
+        required: true
+        type: string
+
+permissions:
+  contents: write   # push the tag and create the release
+  actions: read     # download the artifact from the build run
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'master' &&
+       github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUN_ID: ${{ github.event.workflow_run.id || inputs.build_run_id }}
+    steps:
+      # A dispatch can name any run id, including a pull request's build, whose
+      # code would then be released. Only successful master pushes pass.
+      - name: Validate the build run
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WR_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          case "$RUN_ID" in *[!0-9]*|"") echo "not a run id: $RUN_ID" >&2; exit 1 ;; esac
+          RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+          BRANCH=$(jq -r .head_branch <<<"$RUN")
+          EVENT=$(jq -r .event <<<"$RUN")
+          CONCLUSION=$(jq -r .conclusion <<<"$RUN")
+          SHA=$(jq -r .head_sha <<<"$RUN")
+          [ "$EVENT" = push ] || { echo "build run $RUN_ID came from '$EVENT', refusing" >&2; exit 1; }
+          [ "$BRANCH" = master ] || { echo "build run $RUN_ID is on '$BRANCH', not master" >&2; exit 1; }
+          [ "$CONCLUSION" = success ] || { echo "build run $RUN_ID did not succeed" >&2; exit 1; }
+          [ -z "$WR_SHA" ] || [ "$WR_SHA" = "$SHA" ] || { echo "payload sha disagrees with the run" >&2; exit 1; }
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "not a commit sha: $SHA" >&2; exit 1; }
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: 3u-dist
+          path: ${{ runner.temp }}/dist   # outside the checkout, which cleans its tree
+          run-id: ${{ env.RUN_ID }}
+          github-token: ${{ github.token }}
+
+      - name: Read the bundle manifest
+        id: meta
+        run: |
+          set -euo pipefail
+          M="$RUNNER_TEMP/dist/meta.json"
+          test -s "$M" || { echo "no meta.json in the artifact" >&2; exit 1; }
+          cat "$M"
+          {
+            echo "version=$(jq -r .version "$M")"
+            echo "sha256=$(jq -r .sha256 "$M")"
+            echo "publish=$(jq -r .publish "$M")"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Nothing to publish
+        if: steps.meta.outputs.publish != 'true' && github.event_name != 'workflow_dispatch'
+        run: echo "that build was not marked for publishing"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.meta.outputs.publish == 'true' || github.event_name == 'workflow_dispatch'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Re-checked here: publish runs are serialised, so another run may have
+      # released this version since the build decided.
+      - name: Check the commit, the version, and the package
+        id: check
+        if: steps.meta.outputs.publish == 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          PKG_SHA256: ${{ steps.meta.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/dist"
+          git merge-base --is-ancestor "$SHA" HEAD \
+            || { echo "$SHA is not on master, refusing to tag it" >&2; exit 1; }
+          if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
+            echo "$VERSION is already released"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          TXZ="$D/3u-$VERSION-x86_64-1.txz"
+          test -s "$TXZ" && test -s "$D/3u.plg" || { echo "the artifact lacks 3u.plg or the package" >&2; exit 1; }
+          GOT=$(sha256sum "$TXZ" | cut -d' ' -f1)
+          [ "$GOT" = "$PKG_SHA256" ] || { echo "package hash $GOT is not the built $PKG_SHA256" >&2; exit 1; }
+          grep -q "<!ENTITY sha256 \"$GOT\">" "$D/3u.plg" || { echo "3u.plg does not carry the package hash" >&2; exit 1; }
+          grep -q "<!ENTITY version \"$VERSION\">" "$D/3u.plg" || { echo "3u.plg does not carry $VERSION" >&2; exit 1; }
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+      - name: Tag the commit
+        if: steps.check.outputs.go == 'true'
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$VERSION" -m "3U $VERSION (build run $RUN_ID)" "$SHA"
+          git push origin "refs/tags/$VERSION"
+
+      # Last on purpose: everything it states has already happened.
+      - name: Create the release
+        if: steps.check.outputs.go == 'true'
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/dist"
+          # The notes are the version's CHANGES section of the released 3u.plg.
+          DAY="${VERSION:0:10}"
+          awk -v h="###$DAY" '
+            /<CHANGES>/ { inside = 1; next }
+            /<\/CHANGES>/ { inside = 0 }
+            inside && /^###/ { take = ($0 == h) ; next }
+            inside && take' "$D/3u.plg" > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] || echo "No release notes for $VERSION." > "$RUNNER_TEMP/notes.md"
+          gh release create "$VERSION" "$D/3u.plg" "$D/3u-$VERSION-x86_64-1.txz" \
+            --title "3U $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag --latest

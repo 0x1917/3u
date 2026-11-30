@@ -1,0 +1,14 @@
+#!/bin/bash
+# emhttp 'stopping' event: the start of every array stop, which every clean
+# shutdown runs (rc.local_shutdown, cmdStop). The state dir is in RAM, so keep
+# what 3U derived on flash: the last check, the registry/GitHub cache, the
+# updates already notified and the installed image versions. 3u.plg restores
+# them at boot. emhttp waits on this script.
+S=/usr/local/emhttp/state/plugins/3u
+F=/boot/config/plugins/3u
+[ -d "$F" ] || exit 0
+for f in cache.json state.json announced.json image-versions.json; do
+  # the writers rename into place, so a copy is always one whole file
+  [ -s "$S/$f" ] && cp "$S/$f" "$F/$f.tmp" && mv "$F/$f.tmp" "$F/$f"
+done
+exit 0

@@ -1,0 +1,75 @@
+Menu="Utilities"
+Type="xmenu"
+Title="3U"
+Icon="3u.png"
+Tabs="true"
+---
+<?php /* 3U landing: a thin shell rendered by threeu.js from api.php, and the
+         group parent (Type="xmenu") of the ThreeU:<rank> tab pages. The webGUI
+         resolves a page by its last path segment, so /ThreeU and /Settings/ThreeU
+         both open it. Menu="Utilities" lists it under Settings > User Utilities;
+         never add "Tasks" or "Buttons": those are the Unraid navigation. */ ?>
+<link type="text/css" rel="stylesheet" href="<?php autov('/plugins/3u/sheets/threeu.css'); ?>">
+<script src="<?php autov('/plugins/3u/javascript/threeu.js'); ?>" charset="utf-8"></script>
+
+<div class="threeu" id="threeu-landing">
+  <div class="threeu-banner" id="threeu-ca-banner" style="display:none">
+    <i class="fa fa-exclamation-triangle"></i>
+    <div class="thu-banner-text">
+      <b>Community Applications Auto Update also updates items that 3U updates automatically.</b><br>
+      Each tool will update them on its own schedule, pulling and restarting them twice. Pick one:
+      change <a href="/Settings/AutoUpdateApps">CA Auto Update</a>, or turn off automatic updates in
+      <a href="/ThreeUSettings">3U Settings</a>.
+    </div>
+  </div>
+
+  <div class="threeu-banner thu-banner-error thu-lasterror" style="display:none">
+    <i class="fa fa-exclamation-triangle"></i>
+    <span class="thu-banner-text"></span>
+  </div>
+
+  <div class="threeu-card">
+    <div class="threeu-card-head">
+      <div class="threeu-brand">
+        <img class="thu-logo" src="<?php echo autov('/plugins/3u/3u.png'); ?>" alt="">
+        <div>
+          <div class="threeu-title">Unraid Update Utility</div>
+          <div class="thu-app-version" title="Installed 3U version"></div>
+        </div>
+      </div>
+      <div class="threeu-head-controls" id="threeu-head-controls">
+        <div class="thu-refresh-control">
+          <button type="button" class="thu-btn thu-btn-primary thu-check-now">
+            <i class="fa fa-refresh"></i> Check now
+          </button>
+          <span class="threeu-sub thu-lastcheck" role="status" aria-live="polite">Last checked: never</span>
+        </div>
+      </div>
+    </div>
+    <div class="threeu-stats">
+      <div class="threeu-stat thu-green"><b class="thu-stat-cont-flag">0</b><span>container updates</span></div>
+      <div class="threeu-stat thu-green"><b class="thu-stat-plug-flag">0</b><span>plugin updates</span></div>
+      <div class="threeu-stat thu-dim"><b class="thu-stat-cont-total">0</b><span>total containers</span></div>
+      <div class="threeu-stat thu-dim"><b class="thu-stat-plug-total">0</b><span>total plugins</span></div>
+      <div class="threeu-stat thu-blue"><b class="thu-stat-pinned">0</b><span>pinned tags</span></div>
+    </div>
+  </div>
+
+  <div class="threeu-card">
+    <div class="threeu-console">
+      <div class="threeu-console-head">
+        <span>Console</span>
+        <button type="button" class="thu-iconbtn" onclick="window.ThreeU &amp;&amp; ThreeU.console.clear()" title="Clear console">
+          <i class="fa fa-trash-o"></i>
+        </button>
+      </div>
+      <pre class="threeu-console-body" aria-live="polite"></pre>
+    </div>
+  </div>
+
+  <div class="threeu-donate">
+    <a class="thu-btn thu-coffee" href="https://www.buymeacoffee.com/0x1917"
+       target="_blank" rel="noopener noreferrer" data-tu-coffee="stub"
+       title="Buy me a coffee: support 3U development"><i class="fa fa-coffee"></i> Buy me a coffee</a>
+  </div>
+</div>

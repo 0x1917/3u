@@ -1,0 +1,464 @@
+<?php
+/**
+ * 3U (Unraid Update Utility) — shared utilities. The path map is the single
+ * source of on-box locations; classes take overrides so tests can redirect
+ * them. PHP core and curl only.
+ */
+
+// env overrides let the off-box tests drive the real runner against a scratch tree
+if (!defined('THREEU_VERSION'))       define('THREEU_VERSION', '2026.11.30');
+if (!defined('THREEU_PLUGIN_DIR'))    define('THREEU_PLUGIN_DIR', getenv('THREEU_PLUGIN_DIR') ?: '/usr/local/emhttp/plugins/3u');
+if (!defined('THREEU_STATE_DIR'))     define('THREEU_STATE_DIR', getenv('THREEU_STATE_DIR') ?: '/usr/local/emhttp/state/plugins/3u');
+if (!defined('THREEU_FLASH_DIR'))     define('THREEU_FLASH_DIR', getenv('THREEU_FLASH_DIR') ?: '/boot/config/plugins/3u');
+
+/** Canonical path map; every key overridable via the $overrides argument. */
+function threeu_paths(array $overrides = []): array {
+    $paths = [
+        'pluginDir'    => THREEU_PLUGIN_DIR,
+        'stateDir'     => THREEU_STATE_DIR,
+        'flashDir'     => THREEU_FLASH_DIR,
+        'stateFile'    => THREEU_STATE_DIR . '/state.json',
+        'cacheFile'    => THREEU_STATE_DIR . '/cache.json',
+        'lockFile'     => THREEU_STATE_DIR . '/3u.lock',
+        'settingsFile' => THREEU_FLASH_DIR . '/settings.json',
+        'defaultsFile' => THREEU_PLUGIN_DIR . '/default-settings.json',
+        'cronFile'     => THREEU_FLASH_DIR . '/3u.cron',
+        // derived and rewritten on update activity: RAM, saved to flash at shutdown (event/stopping)
+        'ledgerFile'   => THREEU_STATE_DIR . '/announced.json',
+        // the names of installed builds, which their tags may no longer carry (ImageVersions)
+        'imageVersionsFile' => THREEU_STATE_DIR . '/image-versions.json',
+        'runner'       => THREEU_PLUGIN_DIR . '/scripts/3u',
+        // update_container's own pull, run first so a refused pull keeps its reason
+        'pullImage'    => THREEU_PLUGIN_DIR . '/scripts/pull-image',
+        // read-only externals (the .plg pair and pluginCli take env overrides for the tests)
+        'varLogPlugins' => getenv('THREEU_VARLOG_PLUGINS') ?: '/var/log/plugins',
+        'tmpPlugins'    => getenv('THREEU_TMP_PLUGINS') ?: '/tmp/plugins',
+        'dockerJson'    => '/usr/local/emhttp/state/plugins/dynamix.docker.manager/docker.json',
+        'updateStatus'  => '/var/lib/docker/unraid-update-status.json',
+        'templatesUser' => '/boot/config/plugins/dockerMan/templates-user',
+        'unraidVersion' => '/etc/unraid-version',
+        'sysNet'        => '/sys/class/net',
+        // CA Auto Update's own settings: plugins in one file, containers in the other
+        'caSettings'    => '/boot/config/plugins/ca.update.applications/AutoUpdateSettings.json',
+        'caDockerSettings' => '/boot/config/plugins/ca.update.applications/DockerUpdateSettings.json',
+        'caPlugin'      => '/var/log/plugins/ca.update.applications.plg',
+        // the other update tools 3U replaces (threeu_other_updaters)
+        'dynamixFlash'  => '/boot/config/plugins/dynamix',
+        'appdataBackupConfig' => '/boot/config/plugins/appdata.backup/config.json',
+        'fcpPlugin'     => '/var/log/plugins/fix.common.problems.plg',
+        'notifyScript'  => '/usr/local/emhttp/plugins/dynamix/scripts/notify',
+        'updateCron'    => '/usr/local/sbin/update_cron',
+        // OS primitives: reuse, never reimplement
+        'pluginCli'     => getenv('THREEU_PLUGIN_CLI') ?: '/usr/local/emhttp/plugins/dynamix.plugin.manager/scripts/plugin',
+        'dockerupdate'  => '/usr/local/emhttp/plugins/dynamix.docker.manager/scripts/dockerupdate',
+        'updateContainer' => '/usr/local/emhttp/plugins/dynamix.docker.manager/scripts/update_container',
+        'docroot'       => getenv('THREEU_DOCROOT') ?: '/usr/local/emhttp',
+    ];
+    // a redirected state dir takes its derived files with it (the tests' scratch trees)
+    if (isset($overrides['stateDir'])) {
+        $dir = rtrim((string)$overrides['stateDir'], '/');
+        $overrides += ['ledgerFile' => $dir . '/announced.json', 'imageVersionsFile' => $dir . '/image-versions.json'];
+    }
+    return array_merge($paths, $overrides);
+}
+
+/**
+ * Whether Community Applications Auto Update will also update items 3U updates
+ * automatically: warn, never fight it. CA updates a plugin when its Global
+ * switch is on or the plugin is listed, and a container when "update all" is on
+ * or the container is listed, each only while its own cron job is installed.
+ */
+function threeu_ca_conflict(array $P, array $settings): bool {
+    if (!is_file($P['caPlugin'])) return false;
+    $au = $settings['autoUpdate'] ?? [];
+    $dir = dirname($P['caSettings']);
+    if (!empty($au['plugins']) && is_file($dir . '/plugin_update.cron')) {
+        $ignored = (array)($settings['plugins']['ignored'] ?? []);
+        foreach (threeu_json_read($P['caSettings']) ?? [] as $key => $on) {
+            if ($on !== 'true') continue;
+            if ($key === 'Global' || (str_ends_with((string)$key, '.plg') && !in_array($key, $ignored, true))) return true;
+        }
+    }
+    if (!empty($au['containers']) && is_file($dir . '/docker_update.cron')) {
+        $ca = threeu_json_read($P['caDockerSettings']) ?? [];
+        if (($ca['global']['dockerUpdateAll'] ?? null) === 'yes') return true;
+        $ignored = (array)($settings['containers']['ignored'] ?? []);
+        foreach ((array)($ca['containers'] ?? []) as $name => $c) {
+            if (!empty($c['name']) && !in_array((string)$name, $ignored, true)) return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * The other update tools on this server that 3U makes redundant, each with the
+ * setting to change: [['name' => ..., 'action' => ...], ...], only those in use.
+ * Unraid's checks are on while their cron file exists; CA Auto Update while its
+ * own cron files do; Appdata Backup for a container whose effective
+ * "Update after backup" is yes. Fix Common Problems updates nothing, but it
+ * repeats 3U's plugin warnings and flags Unraid's plugin check once it is off.
+ */
+function threeu_other_updaters(array $P): array {
+    $out = [];
+    $d = rtrim($P['dynamixFlash'], '/');
+    if (is_file($d . '/plugin-check.cron')) $out[] = ['name' => "Unraid's plugin update check",
+        'action' => 'Settings > Notification Settings > Plugins update notification: Never check'];
+    if (is_file($d . '/docker-update.cron')) $out[] = ['name' => "Unraid's Docker update check",
+        'action' => 'Settings > Notification Settings > Docker update notification: Never check'];
+    $ca = dirname($P['caSettings']);
+    if (is_file($P['caPlugin']) && (is_file($ca . '/plugin_update.cron') || is_file($ca . '/docker_update.cron'))) {
+        $out[] = ['name' => 'Community Applications Auto Update',
+            'action' => 'Settings > Auto Update Applications: turn off plugin and container updates'];
+    }
+    $ab = threeu_json_read($P['appdataBackupConfig']);
+    if (is_array($ab)) {
+        $default = ($ab['extraDefaultUpdateContainer'] ?? '') === 'yes' ? 'yes' : 'no';
+        foreach ((array)($ab['containerSettings'] ?? []) as $c) {
+            if (!is_array($c) || ($c['skip'] ?? '') === 'yes') continue;
+            // an empty per-container value means "use the default", as Appdata Backup reads it
+            $own = (string)($c['updateContainer'] ?? '');
+            if (($own === '' ? $default : $own) === 'yes') {
+                $out[] = ['name' => 'Appdata Backup',
+                    'action' => 'set "Update after backup" to No, in its defaults and for each container'];
+                break;
+            }
+        }
+    }
+    if (is_file($P['fcpPlugin'])) $out[] = ['name' => 'Fix Common Problems',
+        'action' => 'ignore its "not up to date" plugin warnings and, once Unraid\'s plugin check is off, its "Plugin Update Check not enabled" warning'];
+    return $out;
+}
+
+/** The decoded JSON file, or null when missing or unparseable. */
+function threeu_json_read(string $path): ?array {
+    if (!is_file($path)) return null;
+    $raw = @file_get_contents($path);
+    if ($raw === false) return null;
+    $data = json_decode($raw, true);
+    return is_array($data) ? $data : null;
+}
+
+function threeu_json_write(string $path, $data): bool {
+    return threeu_atomic_write($path, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+}
+
+/** Atomic JSON write that logs a failure to syslog. */
+function threeu_state_write(string $path, $data): bool {
+    $ok = threeu_json_write($path, $data);
+    if (!$ok) threeu_logger('state write failed: ' . $path);
+    return $ok;
+}
+
+/** Temp file in the same directory, then rename. */
+function threeu_atomic_write(string $path, string $content): bool {
+    $dir = dirname($path);
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) return false;
+    $tmp = $path . '.tmp.' . getmypid();
+    if (@file_put_contents($tmp, $content) === false) { @unlink($tmp); return false; }
+    if (!@rename($tmp, $path)) { @unlink($tmp); return false; }
+    return true;
+}
+
+/** Non-blocking exclusive run lock. Returns resource|false. */
+function threeu_lock(string $lockFile) {
+    if (!is_dir(dirname($lockFile))) @mkdir(dirname($lockFile), 0755, true);
+    $fh = @fopen($lockFile, 'c');
+    if (!$fh) return false;
+    if (!flock($fh, LOCK_EX | LOCK_NB)) { fclose($fh); return false; }
+    // the holder's pid, so a refused run can name it whatever mode holds the lock
+    ftruncate($fh, 0);
+    fwrite($fh, (string)getmypid());
+    fflush($fh);
+    return $fh;
+}
+
+/** Pid of the process holding the run lock, or 0 when unknown. */
+function threeu_lock_holder(string $lockFile): int {
+    return (int)trim((string)@file_get_contents($lockFile));
+}
+
+/**
+ * [host, repo path] with the tag and any `@sha256:` digest removed. PURE.
+ * @return array{0:string,1:string}
+ */
+function threeu_image_ref(string $image): array {
+    [$ref, , $host] = Inventory::normalizeImage($image);
+    // a digest form left `@sha256` in the ref
+    if (($at = strpos($ref, '@')) !== false) $ref = substr($ref, 0, $at);
+    // only a colon after the last slash is a tag: `host:5000/...` is a port
+    $slash = strrpos($ref, '/');
+    $colon = strrpos($ref, ':');
+    if ($colon !== false && ($slash === false || $colon > $slash)) $ref = substr($ref, 0, $colon);
+    $prefix = $host . '/';
+    if (str_starts_with($ref, $prefix)) $ref = substr($ref, strlen($prefix));
+    return [$host, trim($ref, '/')];
+}
+
+/** Hub page: /r/<owner>/<repo>, or /_/<name> for an official image. */
+function threeu_hub_page(string $repo): string {
+    if (str_starts_with($repo, 'library/')) $repo = substr($repo, 8);
+    if (!str_contains($repo, '/')) return 'https://hub.docker.com/_/' . $repo;
+    return 'https://hub.docker.com/r/' . $repo;
+}
+
+/** The canonical https://github.com/<owner>/<repo> page a URL names, or null. */
+function threeu_github_repo(?string $url): ?string {
+    $u = trim((string)$url);
+    if ($u === '') return null;
+    if (!preg_match('~^https?://(?:www\.)?github\.com/([^/?#]+)/([^/?#]+)~i', $u, $m)) return null;
+    return 'https://github.com/' . $m[1] . '/' . preg_replace('~\.git$~i', '', $m[2]);
+}
+
+/**
+ * The registry page a container row links to, as
+ * {host, url, glyph, title}, or null. Pages, verified live (docs/api.md):
+ *   docker.io  hub.docker.com/r/<owner>/<repo>, official images /_/<name>
+ *   ghcr.io    <github repo>/pkgs/container/<name>; the owner's guess when no
+ *              label names the repo (GitHub's /orgs package routes 500 anonymously)
+ *   lscr.io    github.com/linuxserver/docker-<name>/pkgs/container/<name>
+ *   other      https://<host>/<repo>
+ */
+function threeu_registry_link(string $image, ?string $sourceRepo = null,
+                              ?string $projectUrl = null): ?array {
+    if (trim($image) === '') return null;
+    [$host, $repo] = threeu_image_ref($image);
+    if ($repo === '') return null;
+    $segments = explode('/', $repo);
+    $name = (string)end($segments);
+    // the owner is the FIRST segment: `ghcr.io/org/team/app` belongs to org
+    $owner = count($segments) > 1 ? (string)$segments[0] : null;
+    $lower = strtolower($host);
+    $ghRepo = threeu_github_repo($sourceRepo) ?? threeu_github_repo($projectUrl);
+
+    if ($lower === 'docker.io') {
+        return ['host' => $host, 'url' => threeu_hub_page($repo), 'glyph' => 'docker',
+                'title' => 'Docker Hub: open the image page'];
+    }
+    if ($lower === 'ghcr.io' && $owner !== null) {
+        $title = 'GitHub Container Registry: open the package page';
+        /* the source label is the package's repo only when its owner is the image's
+           namespace: a third-party image carries the upstream app's label */
+        if ($ghRepo !== null) {
+            $ghOwner = null;
+            if (preg_match('~^https?://github\.com/([^/]+)~i', $ghRepo, $gm)) {
+                $ghOwner = $gm[1];
+            }
+            if ($ghOwner !== null && strtolower($ghOwner) === strtolower($owner)) {
+                return ['host' => $host, 'url' => $ghRepo . '/pkgs/container/' . rawurlencode($name),
+                        'glyph' => 'cubes', 'title' => $title];
+            }
+        }
+        return ['host' => $host,
+                'url' => 'https://github.com/' . rawurlencode($owner) . '/' . rawurlencode($name)
+                    . '/pkgs/container/' . rawurlencode($name),
+                'glyph' => 'cubes', 'title' => $title];
+    }
+    if ($lower === 'lscr.io' && strtolower((string)$owner) === 'linuxserver') {
+        return ['host' => $host,
+                'url' => 'https://github.com/linuxserver/docker-' . rawurlencode($name)
+                    . '/pkgs/container/' . rawurlencode($name),
+                'glyph' => 'cubes',
+                'title' => 'LinuxServer: open the image page'];
+    }
+    return ['host' => $host, 'url' => 'https://' . $host . '/' . $repo, 'glyph' => 'cube',
+            'title' => $host . ': open the registry page'];
+}
+
+/** "unmanaged" as an error code, so the pill, the button and the Errors view agree. */
+function threeu_container_error(?string $error, ?string $manager, bool $hasTemplate): ?string {
+    if ($error !== null) return $error;
+    $manager ??= 'none';
+    if ($manager === 'composeman' || $hasTemplate) return null;
+    // dockerman with a lost template link is managed: that is the warning below
+    return $manager === 'dockerman' ? null : 'unmanaged';
+}
+
+/** A dockerman container whose template link is missing; never replaces an error. */
+function threeu_container_warning(?string $error, ?string $manager, bool $hasTemplate): ?string {
+    if ($error !== null || $hasTemplate) return null;
+    return ($manager ?? 'none') === 'dockerman' ? 'template-missing' : null;
+}
+
+/** The last six hex digits: the head repeats the repo, the tail tells builds apart. */
+function threeu_short_digest(?string $digest): ?string {
+    if ($digest === null || $digest === '') return null;
+    $hex = str_starts_with($digest, 'sha256:') ? substr($digest, 7) : $digest;
+    return substr($hex, -6);
+}
+
+/**
+ * A dot-notation plugin name re-spaced for display (`appdata.backup` ->
+ * "Appdata Backup"), used when the plugin ships no README heading. A name
+ * without a dot passes through.
+ */
+function threeu_pretty_plugin_name(string $name): string {
+    $name = trim($name);
+    $name = (string)preg_replace('/\.plg$/i', '', $name);
+    if ($name === '' || !str_contains($name, '.')) return $name;
+    return ucwords(strtr($name, ['.' => ' ', '_' => ' ', '-' => ' ']));
+}
+
+function threeu_now_iso(): string {
+    return date('c');
+}
+
+/**
+ * The one log-line shape, `YYYY-MM-DD HH:MM:SS:<level>:3u: <message>`
+ * (docs/api.md, "Output format"); the frontend parses it too. PURE.
+ */
+function threeu_log_line(string $level, string $msg): string {
+    return date('Y-m-d H:i:s') . ':' . $level . ':3u: ' . $msg;
+}
+
+function threeu_log(string $level, string $msg): void {
+    threeu_pub(threeu_log_line($level, $msg) . "\n");
+}
+
+/** syslog through `logger`; the message stays bare, syslog adds the envelope. */
+function threeu_logger(string $msg): void {
+    // the `logger` binary, not syslog(): the runner tests capture it with a stub on PATH
+    $msg = escapeshellarg($msg);
+    @exec("logger -t 3u {$msg} 2>/dev/null");
+}
+
+/**
+ * Narration sink: the nchan channel when the runner got the trailing `nchan`
+ * token (THREEU_NCHAN, read before argv is filtered), else stdout; in the API
+ * it is buffered for the response instead.
+ */
+function threeu_pub(string $line, string $channel = 'plugins'): void {
+    static $nchan = null;
+    if ($nchan === null) {
+        $argv = $GLOBALS['argv'] ?? null;
+        $nchan = defined('THREEU_NCHAN')
+            ? (bool)THREEU_NCHAN
+            : (is_array($argv) && end($argv) === 'nchan');
+        if ($nchan && !function_exists('publish')) {
+            // publish.php needs DOCUMENT_ROOT, which is empty under StartCommand: without
+            // it the require fatals and state.json stays stuck on checking:true
+            if (!isset($_SERVER['DOCUMENT_ROOT']) || $_SERVER['DOCUMENT_ROOT'] === '') {
+                $_SERVER['DOCUMENT_ROOT'] = threeu_paths()['docroot'];
+            }
+            $publish = $_SERVER['DOCUMENT_ROOT'] . '/webGui/include/publish.php';
+            if (is_file($publish)) { require_once $publish; } else { $nchan = false; }
+        }
+    }
+    if ($nchan && function_exists('publish')) { publish($channel, $line); return; }
+    // in the API stdout is the JSON envelope: buffer the line, log it to syslog
+    if (defined('THREEU_API')) {
+        $GLOBALS['threeu_narration'][] = rtrim($line);
+        threeu_logger(threeu_narration_message($line));
+        return;
+    }
+    echo $line;
+}
+
+function threeu_narration_message(string $line): string {
+    return (string)preg_replace('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}:(?:info|warn|error):3u: /', '', $line);
+}
+
+/**
+ * Whether the run state.json names is still alive. A run that died after
+ * setting checking=true would grey the GUI's refresh controls until reboot, so
+ * a pid with no /proc entry, or one recycled by another program, is stale. A
+ * flag with no pid cannot be disproved and stands.
+ */
+function threeu_pid_running(?int $pid, string $procRoot = '/proc'): bool {
+    if ($pid === null || $pid <= 0) { return false; }
+    if (!is_dir($procRoot)) { return true; }  // no procfs to read: cannot disprove
+    if (!is_dir($procRoot . '/' . $pid)) { return false; }
+    // a recycled pid: the runner's cmdline names scripts/3u
+    $cmd = @file_get_contents($procRoot . '/' . $pid . '/cmdline');
+    if ($cmd === false || $cmd === '') { return true; }  // unreadable: cannot disprove
+    return str_contains($cmd, 'scripts/3u');
+}
+
+function threeu_check_running(array $state): bool {
+    if (empty($state['checking'])) { return false; }
+    $pid = isset($state['checkingPid']) ? (int)$state['checkingPid'] : 0;
+    if ($pid <= 0) { return true; }
+    return threeu_pid_running($pid);
+}
+
+/** https://api.github.com only: the token never goes to another host or over cleartext. */
+function threeu_is_github_api(string $url): bool {
+    $host = parse_url($url, PHP_URL_HOST);
+    $scheme = parse_url($url, PHP_URL_SCHEME);
+    return is_string($host) && strcasecmp($host, 'api.github.com') === 0
+        && is_string($scheme) && strcasecmp($scheme, 'https') === 0;
+}
+
+/** The Authorization header for a GitHub API URL with a token, else none. PURE. */
+function threeu_fetch_headers(string $url, string $token = ''): array {
+    if ($token === '' || !threeu_is_github_api($url)) return [];
+    return ['Authorization: Bearer ' . $token];
+}
+
+/** Lowercased names, last value wins (redirects repeat them); status lines add nothing. */
+function threeu_headers_from_lines(array $lines): array {
+    $out = [];
+    foreach ($lines as $line) {
+        $line = trim((string)$line);
+        if (!str_contains($line, ':')) continue;
+        [$k, $v] = explode(':', $line, 2);
+        $out[strtolower(trim($k))] = trim($v);
+    }
+    return $out;
+}
+
+/**
+ * A fetch with timeout and size cap; the token rides GitHub API requests only.
+ * $transport is a test seam that receives ($url, $headers, $timeout, $maxBytes).
+ * Returns ['body','code','headers'] or false.
+ */
+function threeu_fetch(string $url, int $timeout = 10, int $maxBytes = 1048576,
+                      string $token = '', ?callable $transport = null) {
+    if (!filter_var($url, FILTER_VALIDATE_URL)) return false;
+    $scheme = parse_url($url, PHP_URL_SCHEME);
+    if (!in_array($scheme, ['http', 'https'], true)) return false;
+    $headers = threeu_fetch_headers($url, $token);
+    if ($transport !== null) return $transport($url, $headers, $timeout, $maxBytes);
+    return threeu_fetch_full($url, $headers, $timeout, $maxBytes);
+}
+
+/**
+ * The one HTTP transport, curl only. Never follows a redirect (a caller vets
+ * the second hop first). $resolve pins hosts to vetted addresses
+ * (CURLOPT_RESOLVE), so the connection goes where the check said.
+ * Returns ['body','code','headers'] or false; header names lowercased.
+ */
+function threeu_fetch_full(string $url, array $headers = [], int $timeout = 10,
+                           int $maxBytes = 1048576, string $method = 'GET', array $resolve = []) {
+    if (!filter_var($url, FILTER_VALIDATE_URL)) return false;
+    $scheme = parse_url($url, PHP_URL_SCHEME);
+    if (!in_array($scheme, ['http', 'https'], true)) return false;
+    if (!function_exists('curl_init')) return false;
+    $headerLines = [];
+    $ch = curl_init($url);
+    $opts = [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_CONNECTTIMEOUT => $timeout,
+        CURLOPT_TIMEOUT        => $timeout,
+        CURLOPT_USERAGENT      => '3u/' . THREEU_VERSION . ' (Unraid plugin)',
+        CURLOPT_PROTOCOLS      => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+        CURLOPT_CUSTOMREQUEST  => $method,
+        CURLOPT_HEADERFUNCTION => function ($ch, $line) use (&$headerLines) {
+            $headerLines[] = $line;
+            return strlen($line);
+        },
+    ];
+    if ($method === 'HEAD') $opts[CURLOPT_NOBODY] = true;
+    if ($headers) $opts[CURLOPT_HTTPHEADER] = $headers;
+    if ($resolve) $opts[CURLOPT_RESOLVE] = $resolve;
+    if ($method !== 'HEAD') $opts[CURLOPT_MAXFILESIZE] = $maxBytes;
+    curl_setopt_array($ch, $opts);
+    $body = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    $err  = curl_errno($ch);
+    curl_close($ch);
+    if ($body === false || $err !== 0) return false;
+    if ($method !== 'HEAD' && strlen((string)$body) > $maxBytes) return false;
+    return ['body' => (string)$body, 'code' => (int)$code,
+            'headers' => threeu_headers_from_lines($headerLines)];
+}

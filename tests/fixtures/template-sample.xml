@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<Container>
+  <Name>Prowlarr</Name>
+  <Repository>ghcr.io/hotio/prowlarr:latest</Repository>
+  <Registry>https://github.com/hotio/prowlarr</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <WebUI>http://[IP]:[PORT:9696]</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/hotio/unraid-templates/master/hotio/prowlarr.xml</TemplateURL>
+  <Support>https://github.com/hotio/prowlarr/issues/new/choose</Support>
+  <Project>https://github.com/Prowlarr/Prowlarr</Project>
+  <Changes>###2026-10-03
+  upstream release v1.21.0
+  ###2026-09-28
+  initial template refresh</Changes>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="" Type="Variable" Display="always" Required="false" Mask="false">99</Config>
+  <Config Name="API Key" Target="API_KEY" Default="" Mode="" Description="container secret" Type="Variable" Display="always" Required="false" Mask="true">SUPERSECRETPASSWORD</Config>
+</Container>

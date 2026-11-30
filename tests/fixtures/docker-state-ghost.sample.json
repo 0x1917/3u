@@ -1,0 +1,42 @@
+{
+    "prowlarr": {
+        "running": true,
+        "paused": false,
+        "url": "",
+        "icon": "",
+        "Support": "",
+        "Project": "https://github.com/Prowlarr/Prowlarr",
+        "template": "/boot/config/plugins/dockerMan/templates-user/my-prowlarr.xml",
+        "updated": "false"
+    },
+    "adminer": {
+        "running": true,
+        "paused": false,
+        "url": "",
+        "icon": "",
+        "Support": "",
+        "Project": "https://www.adminer.org",
+        "template": "/boot/config/plugins/dockerMan/templates-user/my-adminer.xml",
+        "updated": "true"
+    },
+    "gitea-stack": {
+        "running": true,
+        "paused": false,
+        "url": "",
+        "icon": "",
+        "Support": "",
+        "Project": "https://gitea.com",
+        "template": null,
+        "updated": null
+    },
+    "ghost-removed-1": {
+        "running": false,
+        "paused": false,
+        "url": "",
+        "icon": "",
+        "Support": "",
+        "Project": "",
+        "template": null,
+        "updated": null
+    }
+}

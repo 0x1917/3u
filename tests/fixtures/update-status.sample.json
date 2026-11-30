@@ -1,0 +1,17 @@
+{
+    "ghcr.io/hotio/prowlarr:latest": {
+        "local": "sha256:8cf58832ebbf056e258271bd443d26bc2c9dfc09b9787850030965e42b0039a1",
+        "remote": "sha256:1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2",
+        "status": "false"
+    },
+    "influxdata/telegraf:1.20.2-alpine": {
+        "local": "sha256:d4720d86e0e915777bccaee59fa193d22a9cfc0746aa194c80f739f0738270af",
+        "remote": "sha256:d4720d86e0e915777bccaee59fa193d22a9cfc0746aa194c80f739f0738270af",
+        "status": "true"
+    },
+    "gitea/gitea:1.24.5": {
+        "local": "",
+        "remote": "sha256:66e5e2f11ba3b811d8c9aa4a5a0ab1c6dee9a1f34f9e7d3ab2f4ab6e28d9c9f1",
+        "status": "undef"
+    }
+}

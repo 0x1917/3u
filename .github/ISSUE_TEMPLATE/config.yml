@@ -1,0 +1,16 @@
+# Issue chooser. These two forms cover this repository's job: the 3U plugin,
+# its checks, its update runs and its page. Reports that belong elsewhere are
+# routed by the links below before they land here.
+
+blank_issues_enabled: true
+
+contact_links:
+  - name: Troubleshooting guide
+    url: https://github.com/0x1917/3u/blob/master/docs/troubleshooting.md
+    about: What each status, pill and error means, and what to do about it. Most reports are answered here.
+  - name: Unraid itself (plugin manager, Docker manager, update_container)
+    url: https://forums.unraid.net/
+    about: 3U runs Unraid's own update commands. A fault in them, or in Unraid's own update check, belongs to Unraid.
+  - name: Private security report
+    url: https://github.com/0x1917/3u/security/advisories/new
+    about: A vulnerability in 3U. Report it privately, not as a public issue. See SECURITY.md.

@@ -1,0 +1,11 @@
+# The workflow pins every action to a commit SHA (`make lint` enforces it), so
+# nothing moves on its own: Dependabot proposes the new SHA and version comment.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

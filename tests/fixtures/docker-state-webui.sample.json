@@ -1,0 +1,82 @@
+{
+    "a-eye": {
+        "running": false,
+        "paused": false,
+        "url": "http://[IP]:[PORT:8000]",
+        "icon": "",
+        "Support": "",
+        "Project": "",
+        "template": "/boot/config/plugins/dockerMan/templates-user/my-a-eye.xml",
+        "updated": "false"
+    },
+    "audiobookshelf": {
+        "running": true,
+        "paused": false,
+        "url": "http://192.0.2.10:13378",
+        "icon": "",
+        "Support": "",
+        "Project": "",
+        "template": "/boot/config/plugins/dockerMan/templates-user/my-audiobookshelf.xml",
+        "updated": "false"
+    },
+    "crafty": {
+        "running": false,
+        "paused": false,
+        "url": "https://[IP]:[PORT:8443]",
+        "icon": "",
+        "Support": "",
+        "Project": "",
+        "template": "/boot/config/plugins/dockerMan/templates-user/my-crafty.xml",
+        "updated": "false"
+    },
+    "frigate": {
+        "running": false,
+        "paused": false,
+        "url": "http://[IP]:[PORT:8971]",
+        "icon": "",
+        "Support": "",
+        "Project": "",
+        "template": "/boot/config/plugins/dockerMan/templates-user/my-frigate.xml",
+        "updated": "false"
+    },
+    "homarr": {
+        "running": false,
+        "paused": false,
+        "url": "http://[IP]:[PORT:7575]",
+        "icon": "",
+        "Support": "",
+        "Project": "",
+        "template": "/boot/config/plugins/dockerMan/templates-user/my-homarr.xml",
+        "updated": "false"
+    },
+    "peer": {
+        "running": false,
+        "paused": false,
+        "url": "http://[IP]:[PORT:8080]",
+        "icon": "",
+        "Support": "",
+        "Project": "",
+        "template": null,
+        "updated": null
+    },
+    "vllm": {
+        "running": false,
+        "paused": false,
+        "url": "http://[IP]:[PORT:8000]/",
+        "icon": "",
+        "Support": "",
+        "Project": "",
+        "template": "/boot/config/plugins/dockerMan/templates-user/my-vllm.xml",
+        "updated": "false"
+    },
+    "websrv": {
+        "running": false,
+        "paused": false,
+        "url": "http://[IP]:[PORT:8000]/x?a=[hostname]",
+        "icon": "",
+        "Support": "",
+        "Project": "",
+        "template": "/boot/config/plugins/dockerMan/templates-user/my-websrv.xml",
+        "updated": "false"
+    }
+}

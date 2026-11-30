@@ -1,0 +1,14 @@
+# Build output (produced by build/build.sh; the release steps publish it)
+dist/
+# Development PHP provisioning: extracted binary tree + downloaded packages
+tools/php-root/
+tools/*.deb
+# Local deploy target (test-server address) — see .deploy.env.example
+.deploy.env
+# Editor and operating-system files
+*.swp
+*.swo
+*.log
+.DS_Store
+# Miscellaneous
+.worktrees/

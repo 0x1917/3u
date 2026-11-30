@@ -1,0 +1,50 @@
+{
+    "prowlarr": {
+        "running": true,
+        "paused": false,
+        "autostart": true,
+        "cpuset": "",
+        "url": "http://192.0.2.10:9696",
+        "shell": false,
+        "icon": "/state/plugins/dynamix.docker.manager/images/prowlarr-icon.png",
+        "registry": "https://github.com/hotio/prowlarr",
+        "Support": "https://github.com/hotio/prowlarr/issues/new/choose",
+        "Project": "https://github.com/Prowlarr/Prowlarr",
+        "DonateLink": "",
+        "ReadMe": "",
+        "template": "/boot/config/plugins/dockerMan/templates-user/my-prowlarr.xml",
+        "updated": "false"
+    },
+    "gitea-stack": {
+        "running": true,
+        "paused": false,
+        "autostart": false,
+        "cpuset": "",
+        "url": "http://192.0.2.10:3000",
+        "shell": false,
+        "icon": "",
+        "registry": "",
+        "Support": "",
+        "Project": "https://gitea.com",
+        "DonateLink": "",
+        "ReadMe": "",
+        "template": null,
+        "updated": null
+    },
+    "telegraf": {
+        "running": false,
+        "paused": false,
+        "autostart": false,
+        "cpuset": "",
+        "url": "",
+        "shell": false,
+        "icon": "",
+        "registry": "https://registry.hub.docker.com/r/library/telegraf",
+        "Support": "",
+        "Project": "https://github.com/influxdata/telegraf",
+        "DonateLink": "",
+        "ReadMe": "",
+        "template": "/boot/config/plugins/dockerMan/templates-user/my-telegraf.xml",
+        "updated": "true"
+    }
+}
