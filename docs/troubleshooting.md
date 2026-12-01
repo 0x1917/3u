@@ -177,12 +177,10 @@ rebuild it sooner.
 ## The page warns about other update tools
 
 While Unraid's own plugin or Docker update check, Community Applications'
-update check (run on every Apps tab visit), CA Auto Update, or Appdata Backup's
-update after backup is on, the 3U page lists each one and how to turn it off.
-Fix Common Problems is listed while its scheduled scan notifies about
-out-of-date plugins, or while it would warn that Unraid's checks are off and
-that warning isn't on its ignore list. Each line goes away once its cause is
-gone.
+update check (run on every Apps tab visit), Fix Common Problems' "Check if
+Docker containers have updates?", CA Auto Update, or Appdata Backup's "Update
+containers after backup" is on, the 3U page lists each one and how to turn it off. Each
+line goes away once that setting is off.
 
 ## 3U and CA Auto Update both update the same items
 

@@ -46,14 +46,11 @@ function threeu_paths(array $overrides = []): array {
         'dynamixFlash'  => '/boot/config/plugins/dynamix',
         'appdataBackupConfig' => '/boot/config/plugins/appdata.backup/config.json',
         'fcpPlugin'     => '/var/log/plugins/fix.common.problems.plg',
-        // its ignore list, keyed by the warning text without tags, as FCP reads it
-        'fcpIgnoreList' => '/boot/config/plugins/fix.common.problems/ignoreList.json',
+        // its "Check if Docker containers have updates?" setting (dockerContainerCheck)
         'fcpSettings'   => '/boot/config/plugins/fix.common.problems/settings.json',
         // Community Applications' own update check (Apps > Settings), run on every Apps tab visit
         'caAppsPlugin'  => '/var/log/plugins/community.applications.plg',
         'caAppsCfg'     => '/boot/config/plugins/community.applications/community.applications.cfg',
-        // FCP's own test for a running Docker (helpers.php: is_dir /var/lib/docker/tmp)
-        'dockerTmp'     => '/var/lib/docker/tmp',
         'notifyScript'  => '/usr/local/emhttp/plugins/dynamix/scripts/notify',
         'updateCron'    => '/usr/local/sbin/update_cron',
         // OS primitives: reuse, never reimplement
@@ -104,8 +101,7 @@ function threeu_ca_conflict(array $P, array $settings): bool {
  * Unraid's checks are on while their cron file exists; CA Auto Update while its
  * own cron files do; Appdata Backup for a container whose effective
  * "Update after backup" is yes; Community Applications while its own update
- * check is on. Fix Common Problems updates nothing, but its scan notifies about
- * out-of-date plugins and flags Unraid's checks once they are off.
+ * check is on; Fix Common Problems while its own container update check is on.
  */
 function threeu_other_updaters(array $P): array {
     $out = [];
@@ -127,42 +123,29 @@ function threeu_other_updaters(array $P): array {
     }
     $ab = threeu_json_read($P['appdataBackupConfig']);
     if (is_array($ab)) {
-        $default = ($ab['extraDefaultUpdateContainer'] ?? '') === 'yes' ? 'yes' : 'no';
+        /* "Update containers after backup": the Settings tab's default lives in
+           defaults.updateContainer (the plugin's own default is no); the Extra
+           tab's default, when set, wins for the containers it covers */
+        $default = (string)($ab['defaults']['updateContainer'] ?? 'no');
+        if ($default === '') $default = 'no';
+        if (($ab['extraDefaultUpdateContainer'] ?? '') === 'yes') $default = 'yes';
         foreach ((array)($ab['containerSettings'] ?? []) as $c) {
             if (!is_array($c) || ($c['skip'] ?? '') === 'yes') continue;
             // an empty per-container value means "use the default", as Appdata Backup reads it
             $own = (string)($c['updateContainer'] ?? '');
             if (($own === '' ? $default : $own) === 'yes') {
                 $out[] = ['name' => 'Appdata Backup',
-                    'action' => 'set "Update after backup" to No, in its defaults and for each container'];
+                    'action' => 'Settings > Appdata Backup: set "Update containers after backup" to No, in its defaults and for each container'];
                 break;
             }
         }
     }
-    /* Fix Common Problems, read as its tests.php decides: its scheduled scan
-       reports every plugin that is not up to date (skipped while CA Auto Update
-       updates every plugin) and notifies about those warnings; and it warns while
-       Unraid's own checks are off, unless its ignore list silences that warning */
+    /* Fix Common Problems' own container check ("Check if Docker containers have
+       updates?", default yes): its scan skips dockerUpToDate only on "false" */
     if (is_file($P['fcpPlugin'])) {
-        $ignored = threeu_json_read($P['fcpIgnoreList']) ?? [];
         $fcp = threeu_json_read($P['fcpSettings']) ?? [];
-        $caAuto = threeu_json_read($P['caSettings']) ?? [];
-        $steps = [];
-        if (($fcp['frequency'] ?? 'disabled') !== 'disabled' && ($fcp['notifications'] ?? 'all') === 'all'
-                && ($caAuto['Global'] ?? '') !== 'true')
-            $steps[] = 'its scheduled scan notifies every plugin that is not up to date: set Tools > Fix Common Problems > '
-                . 'Send notifications on errors to Errors Only';
-        $nags = [];
-        if (!is_file($d . '/plugin-check.cron') && !is_file($ca . '/plugin_update.cron')
-                && !isset($ignored['Plugin Update Check not enabled']))
-            $nags[] = '"Plugin Update Check not enabled"';
-        if (is_dir($P['dockerTmp']) && !is_file($d . '/docker-update.cron')
-                && !is_file($ca . '/docker_update.cron')
-                && !isset($ignored['Docker Update Check not enabled']))
-            $nags[] = '"Docker Update Check not enabled"';
-        if ($nags) $steps[] = 'ignore its ' . implode(' and ', $nags) . ' warning' . (count($nags) > 1 ? 's' : '')
-            . ' (Tools > Fix Common Problems > Ignore Warning)';
-        if ($steps) $out[] = ['name' => 'Fix Common Problems', 'action' => implode('; ', $steps)];
+        if (($fcp['dockerContainerCheck'] ?? 'true') !== 'false') $out[] = ['name' => 'Fix Common Problems',
+            'action' => 'Tools > Fix Common Problems > Check if Docker containers have updates?: No'];
     }
     return $out;
 }
