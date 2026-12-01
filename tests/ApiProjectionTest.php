@@ -58,6 +58,18 @@ final class ApiProjectionTest {
         return is_array($doc) ? (array)($doc['data'] ?? []) : [];
     }
 
+    /** get-history answers the stored history, newest first, and an empty list when there is none. */
+    public static function testGetHistoryAnswersTheStoredEntries(): void {
+        $dir = threeu_tmpdir('apihist');
+        [$doc] = self::call($dir, ['action' => 'get-history']);
+        T::eq([], $doc['data']['entries'] ?? null, 'no history file: an empty list');
+        file_put_contents($dir . '/history.json', json_encode([['id' => 'b.plg', 'result' => 'failed'], ['id' => 'a.plg', 'result' => 'updated']]));
+        [$doc] = self::call($dir, ['action' => 'get-history']);
+        T::eq(['b.plg', 'a.plg'], array_column($doc['data']['entries'] ?? [], 'id'), 'the stored entries, in their order');
+        T::eq(History::MAX_ENTRIES, $doc['data']['max'] ?? null, 'and how many are kept');
+        threeu_rrmdir($dir);
+    }
+
     /** Index a row list by id. */
     private static function byId(array $rows): array {
         $out = [];

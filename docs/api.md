@@ -174,6 +174,22 @@ outside `^[A-Za-z0-9._-]+$` or a non-boolean `ignored` returns
 { "ok": true, "data": { "ignored": ["appdata.backup.plg"] } }
 ```
 
+### `get-history`
+
+No input. Returns the update history, newest first: one entry per item an
+update run updated or failed (items already up to date add nothing), and the
+cap on how many are kept.
+
+```json
+{ "ok": true, "data": { "max": 500, "entries": [
+  { "ts": "2026-11-30T03:04:12-05:00", "trigger": "auto", "type": "container",
+    "id": "sonarr", "name": "sonarr", "from": "4.0.1", "to": "4.0.2",
+    "result": "updated", "reason": null } ] } }
+```
+
+`trigger` is `auto` for a scheduled run and `manual` otherwise; `result` is
+`updated` or `failed`, with `reason` set on a failure.
+
 ## Command line
 
 The runner is `/usr/local/emhttp/plugins/3u/scripts/3u`.

@@ -1371,3 +1371,6 @@ button.thu-updateall-big {
 }
 
 button.thu-updateall-big i.fa { font-size: 16px; }
+
+/* History tab: the item name reads first, its kind beside it */
+.thu-history .thu-hist-name { font-weight: 600; }

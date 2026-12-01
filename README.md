@@ -36,7 +36,7 @@ Uninstall from **Plugins**. Settings stay on flash for a reinstall.
 
 ## Using 3U
 
-3U has three tabs: **Containers**, **Plugins**, and **Settings**.
+3U has four tabs: **Containers**, **Plugins**, **History**, and **Settings**.
 
 - **Checks** run on the schedule (daily at 03:00 by default) or from a refresh
   button. The console under the summary shows each run.
@@ -45,6 +45,9 @@ Uninstall from **Plugins**. Settings stay on flash for a reinstall.
   (`latest:899f6c`).
 - **Update** on a row, or tick rows and use **Update selected**. Each run opens
   a dialog with its log; closing it doesn't stop the run.
+- **History** lists every update 3U ran, newest first: when, the item, the
+  version it came from and went to, whether it worked (the hover on a failure
+  says why), and whether the schedule or you started it.
 - **Filter** shows every item with an update by default (except ignored ones),
   or every item, or one status.
 - **Ignore** removes an item from the update list, notifications, and automatic

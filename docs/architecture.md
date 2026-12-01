@@ -71,6 +71,7 @@ every run and flash wears with each write.
 | -------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------- |
 | `/boot/config/plugins/3u/settings.json`                  | Settings                                                       | Permanent                       |
 | `/boot/config/plugins/3u/3u.cron`                        | Schedule                                                       | Permanent                       |
+| `/boot/config/plugins/3u/history.json`                   | Update history, newest first, the last 500 entries             | Permanent                       |
 | `/usr/local/emhttp/state/plugins/3u/state.json`          | Last check and last update run                                 | RAM, kept across a clean reboot |
 | `/usr/local/emhttp/state/plugins/3u/cache.json`          | Release-note and registry cache                                | RAM, kept across a clean reboot |
 | `/usr/local/emhttp/state/plugins/3u/announced.json`      | Updates already notified                                       | RAM, kept across a clean reboot |

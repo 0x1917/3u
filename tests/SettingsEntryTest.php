@@ -145,8 +145,8 @@ final class SettingsEntryTest {
         T::eq('3U', $panel['label'], 'the panel is labelled 3U');
         $target = self::route($site, $panel['href']);
         T::eq('xmenu', $target['Type'] ?? null, 'the link resolves to the 3U page (Type="xmenu")');
-        T::eq(3, count(self::findPages($site, 'ThreeU')),
-            'and that page still hosts its three tabs (Containers, Plugins, Settings)');
+        T::eq(4, count(self::findPages($site, 'ThreeU')),
+            'and that page still hosts its four tabs (Containers, Plugins, History, Settings)');
     }
 
     public static function testTheEntryAddsNothingToTheUnraidNavigation(): void {

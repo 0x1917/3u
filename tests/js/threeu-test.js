@@ -124,4 +124,20 @@ if (failures.length) {
   console.log(pass + ' passed, ' + failures.length + ' failed');
   process.exit(1);
 }
+// History tab
+{
+  const h = [
+    { ts: '2026-11-30T10:00:00Z', trigger: 'auto', type: 'container', id: 'sonarr', name: 'sonarr', from: '4.0.1', to: '4.0.2', result: 'updated', reason: null },
+    { ts: '2026-11-29T10:00:00Z', trigger: 'manual', type: 'plugin', id: 'x.plg', name: 'X <b>', from: '1.0.0', to: '2.0.0', result: 'failed', reason: 'download failed' }
+  ];
+  const all = ThreeU.historyHtml(h, 'all');
+  ok(all.indexOf('sonarr') >= 0 && all.indexOf('x.plg') < 0 && all.indexOf('X &lt;b&gt;') >= 0, 'history rows show the item name, escaped');
+  ok(all.indexOf('>updated</span>') >= 0 && all.indexOf('thu-chip-error') >= 0 && all.indexOf('download failed') >= 0,
+    'an update reads updated; a failure reads failed, its reason on the hover');
+  ok(all.indexOf('Automatic') >= 0 && all.indexOf('Manual') >= 0, 'the trigger says whether the schedule or a person started it');
+  ok(ThreeU.historyHtml(h, 'failed').indexOf('sonarr') < 0, 'the Failed filter hides successful updates');
+  ok(ThreeU.historyHtml([], 'all').indexOf('No updates yet') >= 0, 'an empty history says so');
+  ok(ThreeU.historyHtml(h, 'all').indexOf('<td data-col="From">4.0.1</td>') >= 0, 'the version it came from');
+}
+
 console.log(pass + ' passed, 0 failed');

@@ -66,6 +66,7 @@
     # must announce what is waiting, not stay silent on an old record
     rm -f /boot/config/plugins/3u/announced.json
     rm -f /boot/config/plugins/3u/cache.json /boot/config/plugins/3u/state.json /boot/config/plugins/3u/image-versions.json
+    rm -f /boot/config/plugins/3u/history.json
     /usr/local/sbin/update_cron
     # the package and its files on the flash drive; settings.json stays
     removepkg 3u-&version;-x86_64-1 >/dev/null 2>/dev/null

@@ -56,6 +56,7 @@ CORE=(
   usr/local/emhttp/plugins/3u/include/Changelog.php
   usr/local/emhttp/plugins/3u/include/Registry.php
   usr/local/emhttp/plugins/3u/include/ImageVersions.php
+  usr/local/emhttp/plugins/3u/include/History.php
   usr/local/emhttp/plugins/3u/include/Updater.php
   usr/local/emhttp/plugins/3u/include/Notify.php
   usr/local/emhttp/plugins/3u/include/Cron.php
@@ -67,6 +68,7 @@ FRONTEND=(
   usr/local/emhttp/plugins/3u/ThreeU.page
   usr/local/emhttp/plugins/3u/ThreeUContainers.page
   usr/local/emhttp/plugins/3u/ThreeUPlugins.page
+  usr/local/emhttp/plugins/3u/ThreeUHistory.page
   usr/local/emhttp/plugins/3u/ThreeUSettings.page
   usr/local/emhttp/plugins/3u/sheets/threeu.css
   usr/local/emhttp/plugins/3u/javascript/threeu.js

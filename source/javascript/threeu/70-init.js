@@ -150,13 +150,14 @@
         $(rfr).off('click').on('click', function () { refreshFromControl(rfr); return false; });
       }
     });
+    wireHistory();
   }
 
   /* tab panels can appear after init() (one DOM, opened on demand): wire and
      paint them when they do; the seen-map stops re-render loops */
   var seenPanels = {};
   function watchPanels() {
-    var ids = ['threeu-landing', 'threeu-bar-plugins', 'threeu-bar-containers', 'threeu-settings'];
+    var ids = ['threeu-landing', 'threeu-bar-plugins', 'threeu-bar-containers', 'threeu-bar-history', 'threeu-settings'];
     function scan() {
       var fresh = false;
       for (var i = 0; i < ids.length; i++) {
@@ -227,6 +228,7 @@
     notifyTest: function () { return api('notify-test', {}); },
     fmt: fmt,
     rowsForView: rowsForView,
+    historyHtml: historyHtml,
     othersBannerHtml: othersBannerHtml,
     VIEWS: VIEWS,
     /* type accepts plugin(s)/container(s); the row comes from the current status */

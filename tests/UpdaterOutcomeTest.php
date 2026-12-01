@@ -47,6 +47,7 @@ final class UpdaterOutcomeTest {
             'varLogPlugins' => $tree['installed'],
             'tmpPlugins' => $tree['staged'],
             'stateFile' => $tree['state'] . '/state.json',
+            'historyFile' => $tree['state'] . '/history.json',
         ], function (string $cmd) use (&$cmds, &$responses) {
             $cmds[] = $cmd;
             return array_shift($responses) ?? ['', 0];
@@ -326,5 +327,11 @@ final class UpdaterOutcomeTest {
             'the same write reconciles the rows the run attempted');
         T::eq(['name' => 'c1'], $state['containers']['c1'],
             'rows of another type are untouched');
+
+        $hist = threeu_json_read($t['state'] . '/history.json');
+        T::eq(['a.plg:updated', 'b.plg:failed'], array_map(fn ($h) => $h['id'] . ':' . $h['result'], $hist ?? []),
+            'the run is added to the update history, one entry per item');
+        T::eq(['2026.10.14', 'manual'], [$hist[0]['from'] ?? null, $hist[0]['trigger'] ?? null],
+            'with the version the item came from and what started the run');
     }
 }

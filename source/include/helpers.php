@@ -23,6 +23,8 @@ function threeu_paths(array $overrides = []): array {
         'settingsFile' => THREEU_FLASH_DIR . '/settings.json',
         'defaultsFile' => THREEU_PLUGIN_DIR . '/default-settings.json',
         'cronFile'     => THREEU_FLASH_DIR . '/3u.cron',
+        // the update history: a record, not derived state, so it lives on flash (History)
+        'historyFile'  => THREEU_FLASH_DIR . '/history.json',
         // derived and rewritten on update activity: RAM, saved to flash at shutdown (event/stopping)
         'ledgerFile'   => THREEU_STATE_DIR . '/announced.json',
         // the names of installed builds, which their tags may no longer carry (ImageVersions)
@@ -63,6 +65,10 @@ function threeu_paths(array $overrides = []): array {
     if (isset($overrides['stateDir'])) {
         $dir = rtrim((string)$overrides['stateDir'], '/');
         $overrides += ['ledgerFile' => $dir . '/announced.json', 'imageVersionsFile' => $dir . '/image-versions.json'];
+    }
+    // and a redirected flash dir its records
+    if (isset($overrides['flashDir'])) {
+        $overrides += ['historyFile' => rtrim((string)$overrides['flashDir'], '/') . '/history.json'];
     }
     return array_merge($paths, $overrides);
 }

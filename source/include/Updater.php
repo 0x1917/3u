@@ -177,6 +177,8 @@ final class Updater {
     public function recordRun(string $mode, array $attemptedByType,
                               array $updated, array $skipped, array $failures): array {
         $state = threeu_json_read($this->paths['stateFile']) ?? [];
+        // the rows as the run found them: the history's "from" versions
+        $before = ['plugin' => (array)($state['plugins'] ?? []), 'container' => (array)($state['containers'] ?? [])];
         if (isset($state['plugins']) && is_array($state['plugins'])
             && !empty($attemptedByType['plugin'])) {
             $state['plugins'] = $this->reconcilePluginRows($state['plugins'], $attemptedByType['plugin']);
@@ -211,6 +213,9 @@ final class Updater {
         }
         $state['lastUpdate'] = $record;
         threeu_state_write($this->paths['stateFile'], $state);
+        $after = ['plugin' => (array)($state['plugins'] ?? []), 'container' => (array)($state['containers'] ?? [])];
+        (new History($this->paths['historyFile']))->append(History::entriesFor(
+            $record['ts'], $mode, $attemptedByType, $before, $after, $updated, $failures));
         return $record;
     }
 

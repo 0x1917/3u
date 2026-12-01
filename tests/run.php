@@ -22,6 +22,7 @@ require_once $INC . '/Inventory.php';
 require_once $INC . '/Changelog.php';
 require_once $INC . '/Registry.php';
 require_once $INC . '/ImageVersions.php';
+require_once $INC . '/History.php';
 require_once $INC . '/Notify.php';
 require_once $INC . '/Updater.php';
 require_once $INC . '/Check.php';

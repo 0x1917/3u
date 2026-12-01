@@ -18,6 +18,7 @@ if (!defined('THREEU_API')) define('THREEU_API', true);
 require_once __DIR__ . '/include/Changelog.php';
 require_once __DIR__ . '/include/Registry.php';
 require_once __DIR__ . '/include/ImageVersions.php';
+require_once __DIR__ . '/include/History.php';
 require_once __DIR__ . '/include/Check.php';
 require_once __DIR__ . '/include/Notify.php';
 require_once __DIR__ . '/include/Updater.php';
@@ -309,6 +310,11 @@ case 'set-ignore': {
     echo json_encode(['ok' => true, 'data' => ['ignored' => $next[$scope]['ignored']]]);
     break;
 }
+
+case 'get-history':
+    echo json_encode(['ok' => true, 'data' => ['entries' => (new History($P['historyFile']))->entries(),
+                                               'max' => History::MAX_ENTRIES]]);
+    break;
 
 default:
     threeu_api_fail('invalid_action', "unknown action '{$action}'");

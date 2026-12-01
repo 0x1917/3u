@@ -1,0 +1,23 @@
+Menu="ThreeU:3"
+Title="History"
+Tabs="true"
+---
+<?php /* 3U history tab: a thin shell; threeu.js renders the update history
+         from api.php get-history (history.json on flash). */ ?>
+<link type="text/css" rel="stylesheet" href="<?php autov('/plugins/3u/sheets/threeu.css'); ?>">
+<script src="<?php autov('/plugins/3u/javascript/threeu.js'); ?>" charset="utf-8"></script>
+
+<div class="threeu" id="threeu-tab-history">
+  <div class="threeu-tablebar" id="threeu-bar-history">
+    <div class="thu-left">
+      <label class="thu-view-wrap" title="Which entries to list: every update 3U ran, only the ones that succeeded, or only the ones that failed">
+        <select class="thu-history-view">
+          <option value="all">All</option>
+          <option value="updated">Updated</option>
+          <option value="failed">Failed</option>
+        </select>
+      </label>
+    </div>
+  </div>
+  <div id="threeu-table-history"><div class="threeu-skeleton">Loading update history…</div></div>
+</div>
