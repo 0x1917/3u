@@ -139,7 +139,7 @@ jobs:
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$VERSION" -m "3U $VERSION (build run $RUN_ID)" "$SHA"
+          git tag -a "$VERSION" -m "$VERSION (build run $RUN_ID)" "$SHA"
           git push origin "refs/tags/$VERSION"
 
       # Last on purpose: everything it states has already happened.
@@ -160,4 +160,4 @@ jobs:
             inside && take' "$D/3u.plg" > "$RUNNER_TEMP/notes.md"
           [ -s "$RUNNER_TEMP/notes.md" ] || echo "No release notes for $VERSION." > "$RUNNER_TEMP/notes.md"
           gh release create "$VERSION" "$D/3u.plg" "$D/3u-$VERSION-x86_64-1.txz" \
-            --title "3U $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag --latest
+            --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag --latest

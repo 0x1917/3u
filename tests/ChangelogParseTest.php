@@ -15,7 +15,7 @@ final class ChangelogParseTest {
     }
 
     public static function testPlgChangesMultiSection(): void {
-        $raw = (string)file_get_contents(__DIR__ . '/fixtures/plg-sample.xml');
+        $raw = (string)file_get_contents(__DIR__ . '/fixtures/plg-sample.txt');
         $attrs = Inventory::plgAttrsFromString($raw);
         T::eq('2026.10.05', $attrs['version'], 'version attr parsed');
         T::eq('6.3.3', $attrs['min'], 'min attr parsed');
@@ -555,7 +555,7 @@ final class ChangelogParseTest {
 
     public static function testPluginChangelogStagingRefetch(): void {
         $plgUrl = 'https://example.com/user.scripts.plg';
-        $plgBody = (string)file_get_contents(__DIR__ . '/fixtures/plg-sample.xml');
+        $plgBody = (string)file_get_contents(__DIR__ . '/fixtures/plg-sample.txt');
         // not staged → refetches pluginURL into the staging dir (same convention)
         $dir = threeu_tmpdir('plgstage');
         $requested = '';
@@ -598,7 +598,7 @@ final class ChangelogParseTest {
         // GitHub first when the repo is identifiable
         $ghBody = json_encode(['tag_name' => 'v1.21.0', 'published_at' => '2026-10-01T18:00:00Z',
                                'body' => 'upstream release notes']);
-        $tplBody = (string)file_get_contents(__DIR__ . '/fixtures/template-sample.xml');
+        $tplBody = (string)file_get_contents(__DIR__ . '/fixtures/template-sample.txt');
         $dir = threeu_tmpdir('ctlog');
         $requested = [];
         $c = new Changelog(['cacheFile' => $dir . '/cache.json', 'stateDir' => $dir,
@@ -611,7 +611,7 @@ final class ChangelogParseTest {
             });
         // template fixture on disk
         $tplPath = $dir . '/my-prowlarr.xml';
-        copy(__DIR__ . '/fixtures/template-sample.xml', $tplPath);
+        copy(__DIR__ . '/fixtures/template-sample.txt', $tplPath);
 
         $withGh = $c->forContainer(['name' => 'prowlarr',
             'imageSourceRepo' => 'https://github.com/influxdata/telegraf', 'template' => $tplPath]);
@@ -676,7 +676,7 @@ final class ChangelogParseTest {
     public static function testProjectReleaseBeatsTheRepackagingTemplate(): void {
         $dir = threeu_tmpdir('ctrproj');
         $tplPath = $dir . '/my-agent.xml';
-        copy(__DIR__ . '/fixtures/template-sample.xml', $tplPath);
+        copy(__DIR__ . '/fixtures/template-sample.txt', $tplPath);
         $releasePage = 'https://github.com/NousResearch/hermes-agent/releases/tag/v0.22.0';
         $ghBody = json_encode(['tag_name' => 'v0.22.0', 'published_at' => '2026-10-14T03:21:46Z',
                                'html_url' => $releasePage, 'body' => "## Threshold\n- release notes"]);
@@ -695,7 +695,7 @@ final class ChangelogParseTest {
                     return ['body' => $ghBody, 'code' => 200];
                 if (str_contains($url, '/releases?per_page=10'))
                     return ['body' => $ghListBody, 'code' => 200];
-                return ['body' => (string)file_get_contents(__DIR__ . '/fixtures/template-sample.xml'),
+                return ['body' => (string)file_get_contents(__DIR__ . '/fixtures/template-sample.txt'),
                         'code' => 200];
             });
         $row = ['name' => 'agent', 'imageSourceRepo' => null,
@@ -729,14 +729,14 @@ final class ChangelogParseTest {
         // a source, so the call returns null and the dialog says so
         $dir2 = threeu_tmpdir('ctrproj-empty');
         $tpl2 = $dir2 . '/my-agent.xml';
-        copy(__DIR__ . '/fixtures/template-sample.xml', $tpl2);
+        copy(__DIR__ . '/fixtures/template-sample.txt', $tpl2);
         $c2 = new Changelog(['cacheFile' => $dir2 . '/cache.json', 'stateDir' => $dir2],
             function (string $url) {
                 if (str_contains($url, 'releases/latest'))
                     return ['body' => json_encode(['tag_name' => 'v0.22.0', 'published_at' => 'x',
                                                    'html_url' => 'https://github.com/acme/thing/releases/tag/v0.22.0',
                                                    'body' => '']), 'code' => 200];
-                return ['body' => (string)file_get_contents(__DIR__ . '/fixtures/template-sample.xml'),
+                return ['body' => (string)file_get_contents(__DIR__ . '/fixtures/template-sample.txt'),
                         'code' => 200];
             });
         $fallback = $c2->forContainer(['name' => 'agent2', 'imageSourceRepo' => null,

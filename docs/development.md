@@ -133,6 +133,17 @@ its **publish** box to build without releasing.
 `releases/download/<version>/`. To publish a past build again, run `publish`
 by hand with its build run ID.
 
+## Community Applications
+
+| File             | What it is                                                                     |
+| ---------------- | ------------------------------------------------------------------------------ |
+| `ca_profile.xml` | The repository profile: `<CommunityApplications>` with a non-empty `<Profile>` |
+| `3u.xml`         | The plugin entry: `<Plugin>`, with the same `PluginURL` and author as `3u.plg` |
+
+The submission scan reads every XML file in the repository, so test fixtures
+are `.txt`, and no XML file may carry placeholder text. `CaTemplateTest`
+enforces both.
+
 ## Testing on a server
 
 ```bash
