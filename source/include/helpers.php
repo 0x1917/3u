@@ -46,6 +46,10 @@ function threeu_paths(array $overrides = []): array {
         'dynamixFlash'  => '/boot/config/plugins/dynamix',
         'appdataBackupConfig' => '/boot/config/plugins/appdata.backup/config.json',
         'fcpPlugin'     => '/var/log/plugins/fix.common.problems.plg',
+        // its ignore list, keyed by the warning text without tags, as FCP reads it
+        'fcpIgnoreList' => '/boot/config/plugins/fix.common.problems/ignoreList.json',
+        // FCP's own test for a running Docker (helpers.php: is_dir /var/lib/docker/tmp)
+        'dockerTmp'     => '/var/lib/docker/tmp',
         'notifyScript'  => '/usr/local/emhttp/plugins/dynamix/scripts/notify',
         'updateCron'    => '/usr/local/sbin/update_cron',
         // OS primitives: reuse, never reimplement
@@ -124,8 +128,23 @@ function threeu_other_updaters(array $P): array {
             }
         }
     }
-    if (is_file($P['fcpPlugin'])) $out[] = ['name' => 'Fix Common Problems',
-        'action' => 'ignore its "not up to date" plugin warnings and, once Unraid\'s plugin check is off, its "Plugin Update Check not enabled" warning'];
+    /* Fix Common Problems warns while Unraid's own checks are off (unless CA Auto
+       Update schedules that type), exactly as its tests.php decides; only a
+       warning its ignore list does not already silence is worth naming */
+    if (is_file($P['fcpPlugin'])) {
+        $ignored = threeu_json_read($P['fcpIgnoreList']) ?? [];
+        $nags = [];
+        if (!is_file($d . '/plugin-check.cron') && !is_file($ca . '/plugin_update.cron')
+                && !isset($ignored['Plugin Update Check not enabled']))
+            $nags[] = '"Plugin Update Check not enabled"';
+        if (is_dir($P['dockerTmp']) && !is_file($d . '/docker-update.cron')
+                && !is_file($ca . '/docker_update.cron')
+                && !isset($ignored['Docker Update Check not enabled']))
+            $nags[] = '"Docker Update Check not enabled"';
+        if ($nags) $out[] = ['name' => 'Fix Common Problems',
+            'action' => 'ignore its ' . implode(' and ', $nags) . ' warning' . (count($nags) > 1 ? 's' : '')
+                . ' (Tools > Fix Common Problems > Ignore Warning)'];
+    }
     return $out;
 }
 

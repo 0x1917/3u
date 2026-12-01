@@ -517,7 +517,7 @@
     }
     if (items === '') { return ''; }
     return '<b>Other tools also check or update the items 3U handles.</b> 3U replaces them; '
-      + 'running both repeats the work and the notices. Turn each off:<ul class="thu-banner-list">'
+      + 'running both repeats the work and the notifications. Turn each off:<ul class="thu-banner-list">'
       + items + '</ul>';
   }
 

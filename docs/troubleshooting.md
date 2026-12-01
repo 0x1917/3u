@@ -176,9 +176,11 @@ rebuild it sooner.
 
 ## The page warns about other update tools
 
-While Unraid's own plugin or Docker update check, CA Auto Update, Appdata
-Backup's update after backup, or Fix Common Problems is active, the 3U page
-lists each one and how to turn it off. The warning goes away once they're off.
+While Unraid's own plugin or Docker update check, CA Auto Update, or Appdata
+Backup's update after backup is on, the 3U page lists each one and how to turn
+it off. Fix Common Problems is listed only while it would warn that Unraid's
+checks are off and that warning isn't on its ignore list. Each line goes away
+once its cause is gone.
 
 ## 3U and CA Auto Update both update the same items
 

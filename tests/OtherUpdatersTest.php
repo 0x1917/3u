@@ -10,7 +10,8 @@ final class OtherUpdatersTest {
         return ['dynamixFlash' => "$d/dynamix", 'caSettings' => "$d/ca.update.applications/AutoUpdateSettings.json",
                 'caPlugin' => "$d/plugins/ca.update.applications.plg",
                 'appdataBackupConfig' => "$d/appdata.backup/config.json",
-                'fcpPlugin' => "$d/plugins/fix.common.problems.plg", 'dir' => $d];
+                'fcpPlugin' => "$d/plugins/fix.common.problems.plg",
+                'fcpIgnoreList' => "$d/fcp-ignoreList.json", 'dockerTmp' => "$d/docker-tmp", 'dir' => $d];
     }
 
     private static function names(array $P): array {
@@ -32,10 +33,22 @@ final class OtherUpdatersTest {
         touch(dirname($P['caSettings']) . '/docker_update.cron');
         T::ok(in_array('Community Applications Auto Update', self::names($P), true), 'with a schedule it is');
 
+        // Fix Common Problems is named only while one of its warnings is live
+        $fcp = fn () => array_values(array_filter(threeu_other_updaters($P), fn ($o) => $o['name'] === 'Fix Common Problems'))[0] ?? null;
         touch($P['fcpPlugin']);
-        T::ok(in_array('Fix Common Problems', self::names($P), true), 'Fix Common Problems when installed');
-        $fcp = threeu_other_updaters($P)[count(threeu_other_updaters($P)) - 1];
-        T::ok(str_contains($fcp['action'], 'ignore'), 'and the advice is to ignore its warnings, not to remove it');
+        T::eq(null, $fcp(), "Unraid's checks on: Fix Common Problems has nothing to warn about");
+        unlink($P['dynamixFlash'] . '/plugin-check.cron');
+        T::ok(str_contains($fcp()['action'] ?? '', '"Plugin Update Check not enabled"'),
+            "the plugin check off: name its warning and say to ignore it");
+        file_put_contents($P['fcpIgnoreList'], json_encode(['Plugin Update Check not enabled' => 'true']));
+        T::eq(null, $fcp(), 'a warning already on its ignore list is not repeated');
+        unlink($P['dynamixFlash'] . '/docker-update.cron');
+        unlink(dirname($P['caSettings']) . '/docker_update.cron');
+        T::eq(null, $fcp(), 'the Docker check off while Docker is stopped: FCP does not warn');
+        mkdir($P['dockerTmp']);
+        T::ok(str_contains($fcp()['action'] ?? '', '"Docker Update Check not enabled"'), 'with Docker running it does');
+        touch(dirname($P['caSettings']) . '/docker_update.cron');
+        T::eq(null, $fcp(), 'CA Auto Update scheduling containers silences that FCP warning too');
     }
 
     public static function testAppdataBackupFollowsItsOwnDefaultRule(): void {
