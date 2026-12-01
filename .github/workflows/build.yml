@@ -1,11 +1,9 @@
 # Lint, test, and build the plugin on every push and pull request.
 #
-# This workflow never writes anything. On a master push whose 3u.plg version
-# has no release tag yet, it marks the build publishable, and `publish.yml`
-# picks up this run's artifact through `workflow_run`.
-#
-# Publishing is gated by the repository variable RELEASES_ENABLED: until it is
-# "true", every build stays build-only.
+# This workflow never writes anything. On a master push (or a manual run on
+# master) whose 3u.plg version has no release tag yet, it marks the build
+# publishable, and `publish.yml` picks up this run's artifact through
+# `workflow_run`. A manual run can opt out with the `publish` input.
 #
 # Every third-party action is pinned to a commit SHA; `make lint` fails on an
 # unpinned `uses:` line.
@@ -20,6 +18,11 @@ on:
   schedule:
     - cron: '17 6 * * 1'   # Mondays 06:17 UTC
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish a release when the 3u.plg version on master is untagged."
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -78,27 +81,29 @@ jobs:
           [[ "$V" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}[a-z]?$ ]] || { echo "unreadable 3u.plg version: '$V'" >&2; exit 1; }
           echo "version=$V" >> "$GITHUB_OUTPUT"
 
-      # Publish only a master push whose version is not released yet. A plugin
-      # can't be re-released under the same version (Unraid skips a reinstall),
-      # so a payload change without a version bump only warns.
+      # Publish only a master push or manual run whose version is not released
+      # yet. A plugin can't be re-released under the same version (Unraid skips
+      # a reinstall), so a payload change without a version bump only warns.
       - name: Decide whether to publish
         id: scope
         env:
           EVENT: ${{ github.event_name }}
           VERSION: ${{ steps.meta.outputs.version }}
-          ENABLED: ${{ vars.RELEASES_ENABLED }}
+          WANTED: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
         run: |
           set -euo pipefail
           publish=false
-          if [ "$EVENT" != push ] || [ "$GITHUB_REF" != refs/heads/master ]; then
-            echo "not a master push, so build only"
+          if [ "$EVENT" != push ] && [ "$EVENT" != workflow_dispatch ]; then
+            echo "a $EVENT run, so build only"
+          elif [ "$GITHUB_REF" != refs/heads/master ]; then
+            echo "not on master, so build only"
+          elif [ "$WANTED" != true ]; then
+            echo "publishing turned off for this manual run, so build only"
           elif git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
             echo "$VERSION is already released, so build only"
             if ! git diff --quiet "$VERSION" HEAD -- source 3u.plg build; then
               echo "::warning::the payload changed since $VERSION; bump the 3u.plg version to release it"
             fi
-          elif [ "$ENABLED" != true ]; then
-            echo "$VERSION is unreleased, but RELEASES_ENABLED is not true, so build only"
           else
             echo "$VERSION is unreleased, packaging for publish"
             publish=true

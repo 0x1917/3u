@@ -112,20 +112,22 @@ lint fails.
 Releases are automatic. Two workflows run:
 
 - **`build.yml`** runs on every push and pull request, on any branch: lint,
-  tests, and the package build. A `master` push whose `3u.plg` version has no
-  tag yet is marked for release. If the payload changed but the version
-  didn't, it warns instead.
+  tests, and the package build. A `master` push or manual run whose `3u.plg`
+  version has no tag yet is marked for release. If the payload changed but the
+  version didn't, it warns instead.
 - **`publish.yml`** runs after each successful `build` on `master`. It takes
   that run's package, checks its hash against the stamped `3u.plg`, tags the
   commit with the version, and creates the GitHub release with `3u.plg` and the
   `.txz` attached. The notes are that version's `CHANGES` section.
 
-Publishing is off until the repository variable `RELEASES_ENABLED` is `true`
-(**Settings > Secrets and variables > Actions > Variables**). To release:
+To release:
 
 1. Set the version in `3u.plg` and `helpers.php`, and add a `###<date>` section
    at the top of `<CHANGES>` (the build requires one).
 2. Push to `master`.
+
+A manual run (**Actions > build > Run workflow**) publishes the same way. Clear
+its **publish** box to build without releasing.
 
 `pluginURL` points at `releases/latest/download/3u.plg`, and the package URL at
 `releases/download/<version>/`. To publish a past build again, run `publish`

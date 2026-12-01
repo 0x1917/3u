@@ -41,14 +41,16 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'master' &&
-       github.event.workflow_run.event == 'push')
+       (github.event.workflow_run.event == 'push' ||
+        github.event.workflow_run.event == 'workflow_dispatch'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       RUN_ID: ${{ github.event.workflow_run.id || inputs.build_run_id }}
     steps:
       # A dispatch can name any run id, including a pull request's build, whose
-      # code would then be released. Only successful master pushes pass.
+      # code would then be released. Only successful master pushes and manual
+      # master runs pass.
       - name: Validate the build run
         id: target
         env:
@@ -62,7 +64,7 @@ jobs:
           EVENT=$(jq -r .event <<<"$RUN")
           CONCLUSION=$(jq -r .conclusion <<<"$RUN")
           SHA=$(jq -r .head_sha <<<"$RUN")
-          [ "$EVENT" = push ] || { echo "build run $RUN_ID came from '$EVENT', refusing" >&2; exit 1; }
+          [ "$EVENT" = push ] || [ "$EVENT" = workflow_dispatch ] || { echo "build run $RUN_ID came from '$EVENT', refusing" >&2; exit 1; }
           [ "$BRANCH" = master ] || { echo "build run $RUN_ID is on '$BRANCH', not master" >&2; exit 1; }
           [ "$CONCLUSION" = success ] || { echo "build run $RUN_ID did not succeed" >&2; exit 1; }
           [ -z "$WR_SHA" ] || [ "$WR_SHA" = "$SHA" ] || { echo "payload sha disagrees with the run" >&2; exit 1; }
