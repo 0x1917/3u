@@ -144,7 +144,7 @@ final class ActionButtonTest {
             'the buttons sit one tight 4px step apart (the padding between the action buttons was reduced from the 8px token)');
 
         $main = (string)self::rule($css, '.thu-act-main');
-        T::ok(preg_match('/margin-left:\s*([^;]+);/', $main, $mm) === 1,
+        T::ok(preg_match('/padding-left:\s*([^;]+);/', $main, $mm) === 1,
             'the update control states its separation from the icon cluster');
         T::eq($gap, trim($mm[1] ?? ''),
             'the update control stands exactly as far from the cluster as the icons stand from each other — one uniform gap for the whole column');
@@ -242,5 +242,19 @@ final class ActionButtonTest {
         T::ok(strpos($css, 'button.thu-iconbtn i::before') !== false
             && strpos($css, 'pointer-events: none') !== false,
             'the icon glyph is transparent to the pointer, so the hand is the button alone');
+    }
+
+    /** A row's action strip is one hand from end to end: the gap before the update control and a disabled control included. */
+    public static function testTheActionStripNeverDropsToTheArrow(): void {
+        $css = (string)file_get_contents(dirname(__DIR__) . '/source/sheets/threeu.css');
+        T::ok(preg_match('/\.thu-actions button::after\s*\{[^}]*cursor:\s*pointer\s*!important/', $css) === 1,
+            'every row control\'s overlay carries the hand, disabled or not');
+        T::ok(preg_match('/\.thu-actions \.thu-updbtn\[disabled\][^{]*\{[^}]*cursor:\s*pointer/', $css) === 1,
+            'a disabled update control keeps the hand too');
+        T::ok(!str_contains($css, '.thu-act-main .thu-updbtn[disabled]'),
+            'no rule gives a row control the arrow back');
+        T::ok(preg_match('/\.thu-updateall\[aria-busy="true"\]\s*\{[^}]*opacity:\s*1/', $css) === 1
+            || preg_match('/thu-updateall\[aria-busy="true"\]\s*\{\s*opacity:\s*1/', $css) === 1,
+            'a busy Update selected stays opaque: it floats over the rows');
     }
 }

@@ -384,7 +384,9 @@ button.thu-run-close i::before {
 }
 
 /* !important: the framework sheets load around ours and a td/button rule must
-   not take the hand away; a disabled control keeps the arrow */
+   not take the hand away. The row's action strip is one hand from its first
+   button to its last, gaps and disabled controls included, so moving along it
+   never flips to the arrow; a disabled control says why in its tooltip */
 .thu-act-links,
 .thu-act-main,
 .thu-bar-actions,
@@ -396,10 +398,9 @@ button.thu-run-close i::before {
 .thu-bar-actions button * {
   cursor: pointer !important;
 }
-.thu-act-links .thu-iconbtn[disabled],
-.thu-act-links .thu-iconbtn[disabled] *,
-.thu-act-main .thu-updbtn[disabled],
-.thu-act-main .thu-updbtn[disabled] *,
+.thu-actions button::after {
+  cursor: pointer !important;
+}
 .thu-bar-actions button[disabled],
 .thu-bar-actions button[disabled] * {
   cursor: default !important;
@@ -429,6 +430,8 @@ button.thu-iconbtn {
    the element+class rules. */
 .thu-iconbtn:hover { background-color: rgba(127, 178, 240, 0.14) !important; border-color: var(--tu-accent); text-decoration: none; }
 .thu-iconbtn[disabled] { color: var(--tu-fg-dim); opacity: 0.5; cursor: default; }
+.thu-actions .thu-iconbtn[disabled],
+.thu-actions .thu-updbtn[disabled] { cursor: pointer; }
 
 /* the ignore control: a red border on hover only, the usual wash inside */
 button.thu-iconbtn[data-tu-ig]:hover {
@@ -450,14 +453,15 @@ button.thu-iconbtn[data-tu-ig]:hover {
 
 .thu-act-links .thu-ignore-on { color: var(--tu-amber); }
 
-/* the update control follows at the same 4px step */
+/* the update control follows at the same 4px step, as padding: the step is
+   then part of the strip and keeps the hand */
 .thu-act-main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
   vertical-align: middle;
-  margin-left: 4px;
+  padding-left: 4px;
 }
 
 /* Buttons */
@@ -509,12 +513,15 @@ button.thu-btn[disabled]:active {
    or floating */
 button.thu-btn.thu-updateall[disabled],
 button.thu-btn.thu-updateall[disabled]:hover,
-button.thu-btn.thu-updateall[disabled]:active {
+button.thu-btn.thu-updateall[disabled]:active,
+button.thu-btn.thu-updateall[aria-busy="true"] {
   opacity: 1;
   background: var(--tu-panel);
   color: var(--tu-fg-dim);
   border-color: var(--tu-line);
 }
+/* busy: the same opaque face, the progress cursor for the whole run */
+button.thu-btn.thu-updateall[aria-busy="true"] { cursor: progress; background-image: none !important; }
 
 button.thu-btn-primary { border-color: var(--tu-green); color: var(--tu-green); }
 button.thu-btn-sm { height: 32px; padding: 0 10px; font-size: 12.5px; }
@@ -542,8 +549,7 @@ button.thu-btn-sm.thu-updbtn:not([disabled]):hover {
 button.thu-btn.thu-check-now[aria-busy="true"],
 button.thu-btn.thu-refresh[aria-busy="true"],
 button.thu-btn-sm.thu-updbtn.thu-updating,
-button.thu-btn-sm.thu-updbtn.thu-blocked,
-button.thu-btn.thu-updateall[aria-busy="true"] {
+button.thu-btn-sm.thu-updbtn.thu-blocked {
   opacity: 0.5;
   cursor: progress;
   color: var(--tu-fg-dim);
