@@ -14,7 +14,6 @@ set -euo pipefail
 
 DRY_RUN=0
 RUN_SELFTEST=0
-BUMP=1
 VERSION_ARG=''
 
 usage() {
@@ -28,7 +27,7 @@ Usage: tools/install.sh [options]
   --identity FILE    private key for the SSH connection
   --version VERSION  package version (default: the 3u.plg version entity)
   --selftest         run the plugin self test on the server after the install
-  --no-bump          keep the current version (a re-deploy of an unchanged batch)
+  --no-bump          accepted and ignored: a deploy never changes the version
   --dry-run          print the plan, change nothing
   -h, --help         show this help
 
@@ -53,7 +52,7 @@ while [ $# -gt 0 ]; do
     --version)   [ $# -ge 2 ] || deploy_fail 2 "--version needs a value"; VERSION_ARG="$2"; shift 2 ;;
     --version=*) VERSION_ARG="${1#*=}"; shift ;;
     --selftest)  RUN_SELFTEST=1; shift ;;
-    --no-bump)   BUMP=0; shift ;;
+    --no-bump)   shift ;;
     --dry-run)   DRY_RUN=1; shift ;;
     -h|--help)   usage; exit 0 ;;
     *)           usage >&2; deploy_fail 2 "unknown option: $1" ;;
@@ -63,33 +62,10 @@ done
 deploy_apply_defaults
 deploy_require_target
 
-# Every deploy is a NEW version. Unraid's installer skips a package whose
-# version is already installed ("Skipping package 3u-X (already installed)"),
-# so reusing one version made every later deploy a silent no-op: the plg landed,
-# the payload did not. A later build of the same day appends a letter (2026.11.01 ->
-# 2026.11.01a -> b) and is written back to 3u.plg, the version of record.
-# --version pins an exact value and skips the bump; --no-bump re-deploys as is.
-if [ "$BUMP" = 1 ] && [ -z "$VERSION_ARG" ]; then
-  CUR="$(sed -n 's/^<!ENTITY version "\([^"]*\)">.*/\1/p' "$DEPLOY_ROOT/3u.plg" | head -1)"
-  NEXT="$(bash "$DEPLOY_ROOT/build/bump-version.sh" "$CUR")" || \
-    deploy_fail 2 "cannot bump version '$CUR' — see build/bump-version.sh"
-  if [ "$DRY_RUN" = 0 ]; then
-    # perl -pi, not sed -i: sed's in-place flag differs between GNU and macOS
-    perl -pi -e "s/<!ENTITY version \"[^\"]*\">/<!ENTITY version \"$NEXT\">/" "$DEPLOY_ROOT/3u.plg"
-    # THREEU_VERSION is the constant the build lints against the plg entity, so
-    # the bump has to move both or the build stops on "bump them together".
-    perl -pi -e "s/define\\('THREEU_VERSION', '[^']*'\\)/define('THREEU_VERSION', '$NEXT')/" \
-      "$DEPLOY_ROOT/source/include/helpers.php"
-    deploy_say "version bumped $CUR -> $NEXT (3u.plg + helpers.php; commit them with the batch)"
-  fi
-fi
-
 # Same default as build/build.sh: the 3u.plg version entity, so a bare
 # `make deploy` builds and verifies the released version.
 VERSION="${VERSION_ARG:-$(sed -n 's/^<!ENTITY version "\([^\"]*\)">.*/\1/p' "$DEPLOY_ROOT/3u.plg" | head -1)}"
 [ -n "$VERSION" ] || deploy_fail 2 "cannot derive the version — no <!ENTITY version \"...\"> line in $DEPLOY_ROOT/3u.plg (pass --version)"
-# a dry run writes nothing, so report the version it WOULD install
-if [ "$DRY_RUN" = 1 ] && [ -n "${NEXT:-}" ]; then VERSION="$NEXT"; fi
 TXZ="dist/3u-$VERSION-x86_64-1.txz"
 PLG="dist/3u.plg"
 
@@ -148,9 +124,9 @@ if grep -Eiq 'not installed|install failed|invalid' "$TMP/install"; then
 fi
 deploy_say "ok — the plugin manager reported no error"
 
-# A bumped version upgrades by itself. The installer still skips a package of
-# the version already installed (--no-bump, --version, or a re-run of the same
-# batch), and `forced` does not help there: it re-runs the plg, not the txz.
+# A deploy keeps the 3u.plg version (build/prepare-release.sh changes it), so
+# the installer usually skips the package as already installed, and `forced`
+# does not help there: it re-runs the plg, not the txz. Reinstall it directly.
 if grep -q 'Skipping package' "$TMP/install"; then
   deploy_step "refresh the payload (the installer skipped this version)"
   st=0

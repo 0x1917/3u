@@ -12,8 +12,9 @@ schedule. It ships as a `.plg` manifest and a `.txz` package, and is public.
   code runs on Unraid 7.x's stock PHP.
 - **Use the OS primitives** (`plugin update`, `update_container`,
   `dockerupdate`, the dynamix `notify` script); don't reimplement them.
-- **CalVer** (`YYYY.MM.DD` plus an optional letter), bumped for every install,
-  because `upgradepkg` skips a same-version reinstall.
+- **CalVer** (`YYYY.MM.DD` plus an optional letter), bumped for every release
+  with `make prepare-release`, because Unraid skips a same-version reinstall.
+  Deploys never change the version.
 - **Don't commit build output or scratch work**: `dist/`, `tools/php-root/`,
   `tools/*.deb`, `research/`, and `reports/` are ignored.
 - **Comments and docs stand alone.** Explain the reason in place. No references

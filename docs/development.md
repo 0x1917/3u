@@ -93,9 +93,10 @@ Versions are CalVer, `YYYY.MM.DD`, with a letter for later builds the same day
 `3u.plg`; `THREEU_VERSION` in `source/include/helpers.php` must match it, or
 lint fails.
 
-- **Every install needs a new version.** Unraid skips a package whose version is
-  already installed, so `make deploy` bumps the letter each run and writes it to
-  both files; commit them. `ARGS=--no-bump` or `ARGS="--version X"` skips that.
+- **Every release needs a new version.** Unraid skips a package whose version
+  is already installed, so a release under an old version never reaches users.
+  `make prepare-release` sets the next one. Deploys keep the version and
+  reinstall the package instead.
 - **Letters, not numbers.** Unraid compares versions as strings, so
   `2026.10.13.10` would sort before `.9`.
 - **No hyphens.** Package tools split file names on hyphens, so
@@ -118,9 +119,14 @@ Releases are automatic. Two workflows run:
 
 To release:
 
-1. Set the version in `3u.plg` and `helpers.php`, and add a `###<date>` section
-   at the top of `<CHANGES>` (the build requires one).
-2. Push to `master`.
+1. Run `make prepare-release`. It sets the next version in `3u.plg` and
+   `helpers.php`, and adds a `###<date>` section to `<CHANGES>` listing the
+   commits since the last release. `ARGS=--dry-run` previews it, and
+   `ARGS="--version X"` picks the version.
+2. Edit the notes if you like, commit, and push to `master`.
+
+It refuses to run twice for one release: a version without a tag is already
+prepared.
 
 A manual run (**Actions > build > Run workflow**) publishes the same way. Clear
 its **publish** box to build without releasing.

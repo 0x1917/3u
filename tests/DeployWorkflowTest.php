@@ -393,18 +393,78 @@ final class DeployWorkflowTest {
         T::ok(!str_contains($out2, '2026.11.01-v1.'), 'the hyphen form never reaches a filename');
     }
 
-    public static function testDeployBumpsTheVersionByDefault(): void {
+    /** Releasing and deploying are separate: a deploy never edits the version. */
+    public static function testDeployKeepsTheVersion(): void {
         $text = (string)file_get_contents(self::root() . '/tools/install.sh');
-        T::ok(str_contains($text, 'BUMP=1'), 'deploy bumps unless told not to');
-        T::ok(str_contains($text, '--no-bump'), 'and --no-bump exists for a plain re-deploy');
-        T::ok(str_contains($text, 'bump-version.sh'), 'it uses the shared bump helper');
-        T::ok(str_contains($text, 'ENTITY version \\"[^\\"]*\\"'), 'it writes the bump back to 3u.plg');
+        T::ok(!str_contains($text, 'bump-version.sh'), 'deploy never computes a new version');
+        T::ok(!preg_match('/perl -pi[^\n]*3u\.plg/', $text), 'and never writes 3u.plg');
+        $plg = (string)file_get_contents(self::root() . '/3u.plg');
+        preg_match('/^<!ENTITY version "([^"]*)">/m', $plg, $m);
         [$code, $out] = self::run(['bash', 'tools/install.sh', '--dry-run'],
             ['THREEU_DEPLOY_HOST' => 'root@192.0.2.10']);
-        T::eq(0, $code, 'the dry run still succeeds');
-        /* the previewed version is CalVer of the build day: YYYY.MM.DD, with a
-           .N counter only when that day already has a build */
-        T::ok(preg_match('/version : \d{4}\.\d{2}\.\d{2}(?:\.\d+)?/', $out) === 1,
-            'and previews the bumped version it would install');
+        T::eq(0, $code, 'the dry run succeeds');
+        T::ok(str_contains($out, 'version : ' . $m[1]), 'and previews the 3u.plg version unchanged');
+    }
+
+    /**
+     * build/prepare-release.sh in a scratch repository: a tagged release, then
+     * commits, then a prepared release and a same-day second one.
+     */
+    public static function testPrepareReleaseStampsTheVersionAndNotes(): void {
+        $dir = sys_get_temp_dir() . '/3u-release-' . getmypid();
+        @mkdir("$dir/build", 0777, true);
+        @mkdir("$dir/source/include", 0777, true);
+        foreach (['3u.plg', 'source/include/helpers.php', 'build/prepare-release.sh', 'build/bump-version.sh'] as $f) {
+            copy(self::root() . "/$f", "$dir/$f");
+        }
+        $plg = (string)file_get_contents("$dir/3u.plg");
+        preg_match('/^<!ENTITY version "([^"]*)">/m', $plg, $m);
+        $cur = $m[1];
+        $git = function (string ...$args) use ($dir): array {
+            return self::run(array_merge(['git', '-C', $dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com'], $args));
+        };
+        $script = ['bash', "$dir/build/prepare-release.sh"];
+        $git('init', '-q');
+        $git('add', '-A');
+        $git('commit', '-qm', 'Base');
+        $git('tag', $cur);
+
+        [$code, , $err] = self::run($script);
+        T::eq(2, $code, 'nothing committed since the release is refused');
+        T::ok(str_contains($err, 'nothing is committed'), 'and says so');
+
+        $git('commit', '-q', '--allow-empty', '-m', 'Fix A & B <fast>');
+        $git('commit', '-q', '--allow-empty', '-m', 'Add C');
+        [$code, $out] = self::run(array_merge($script, ['--dry-run']));
+        T::eq(0, $code, 'the dry run succeeds');
+        T::eq($plg, (string)file_get_contents("$dir/3u.plg"), 'and changes nothing');
+
+        [$code, , $err] = self::run(array_merge($script, ['--version', '2000.01.01']));
+        T::eq(2, $code, 'a pinned version that sorts before the current one is refused');
+
+        [$code, $out, $err] = self::run(array_merge($script, ['--version', '2099.01.02']));
+        T::eq(0, $code, 'a release is prepared: ' . $out . $err);
+        $after = (string)file_get_contents("$dir/3u.plg");
+        T::ok(str_contains($after, '<!ENTITY version "2099.01.02">'), 'the plg carries the new version');
+        T::ok(str_contains((string)file_get_contents("$dir/source/include/helpers.php"),
+            "define('THREEU_VERSION', '2099.01.02')"), 'and so does helpers.php');
+        T::ok(str_contains($after, "<CHANGES>\n###2099.01.02\n- Add C\n- Fix A &amp; B &lt;fast&gt;\n###$cur"),
+            'the CHANGES section lists the commits, XML-escaped, above the last release');
+        $xml = @simplexml_load_string($after);
+        T::ok($xml !== false && str_contains((string)$xml->CHANGES, '- Fix A & B <fast>'),
+            'the plg still parses, and the notes read back unescaped');
+
+        [$code, , $err] = self::run($script);
+        T::eq(2, $code, 'an untagged version is already prepared, so a second run is refused');
+
+        $git('commit', '-qam', 'Release 2099.01.02');
+        $git('tag', '2099.01.02');
+        $git('commit', '-q', '--allow-empty', '-m', 'Fix D');
+        [$code] = self::run(array_merge($script, ['--version', '2099.01.02a']));
+        T::eq(0, $code, 'a second release the same day is prepared');
+        $after = (string)file_get_contents("$dir/3u.plg");
+        T::ok(str_contains($after, "###2099.01.02\n- Fix D\n- Add C"), 'and joins that day\'s section');
+        T::eq(1, substr_count($after, '###2099.01.02'), 'with one heading per day');
+        self::run(['rm', '-rf', $dir]);
     }
 }

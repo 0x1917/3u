@@ -2,7 +2,7 @@
 
 | Command               | What it does                                                                                                                                  |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make deploy`         | Bumps the version, builds the package, uploads it to flash, installs it with Unraid's plugin manager, and verifies the version and every file |
+| `make deploy`         | Builds the package, uploads it to flash, installs it with Unraid's plugin manager, and verifies the version and every file                    |
 | `make deploy-payload` | Copies `source/` into the plugin's RAM directory and verifies it. Seconds; nothing on flash changes                                           |
 | `make deploy-preview` | Shows what `make deploy` would do, changing nothing                                                                                           |
 
@@ -41,7 +41,6 @@ export THREEU_DEPLOY_HOST=root@<test-server>
 Pass options through `ARGS`:
 
 ```bash
-make deploy ARGS=--no-bump                    # redeploy the current version
 make deploy ARGS="--version 2026.11.01d"      # install a specific version
 make deploy-payload ARGS=--selftest           # run the self test afterwards
 ```
