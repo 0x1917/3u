@@ -165,7 +165,7 @@ final class DeployWorkflowTest {
             /* the controller ships assembled from its fragments, so its bytes
                are the concatenation, not a file under source/ */
             $want = $rel === 'javascript/threeu.js' ? md5(threeu_js())
-                : md5_file($rel === '3u.png' ? self::root() . '/assets/3u-icon-48.png' : $local);
+                : md5_file($rel === '3u.png' ? self::root() . '/assets/icons/3u-icon-48.png' : $local);
             if ($want !== md5_file($copy)) $diff[] = "differs $rel";
         }
         T::eq([], $diff, 'every payload file reached the server byte for byte at its install path');

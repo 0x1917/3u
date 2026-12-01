@@ -497,8 +497,8 @@ if (!preg_match("/define\\('THREEU_VERSION', '([^']*)'\\)/", $helpersVerRaw, $hv
 }
 
 echo "== brand assets (Plugins-page row icon + shipped artwork) ==\n";
-$brandDir = $ROOT . '/assets';
-// the 48 px icon in assets/ ships as plugins/3u/3u.png (build/stage.sh): the
+$brandDir = $ROOT . '/assets/icons';
+// the 48 px icon in assets/icons/ ships as plugins/3u/3u.png (build/stage.sh): the
 // Plugins-page row icon (3u.plg icon="3u.png") and the page logo. dynamix's
 // icon() looks in images/ first, then the plugin root, where this one lands.
 $payloadIcon = $brandDir . '/3u-icon-48.png';
@@ -508,9 +508,9 @@ if (!preg_match('/<PLUGIN\b[^>]*\bicon="([^"]*)"/s', $plgRaw, $im)) {
 } elseif ($im[1] !== '3u.png') {
     echo "  FAIL: icon=\"{$im[1]}\" is not the shipped 3u.png\n"; $bad++;
 } elseif (!is_file($payloadIcon)) {
-    echo "  FAIL: assets/3u-icon-48.png, the shipped icon, is missing\n"; $bad++;
+    echo "  FAIL: assets/icons/3u-icon-48.png, the shipped icon, is missing\n"; $bad++;
 } else {
-    echo "  ok icon=\"3u.png\" <- assets/3u-icon-48.png\n";
+    echo "  ok icon=\"3u.png\" <- assets/icons/3u-icon-48.png\n";
 }
 $buildRaw = (string)file_get_contents($ROOT . '/build/build.sh');
 if (!str_contains($buildRaw, 'usr/local/emhttp/plugins/3u/3u.png')) {

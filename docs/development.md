@@ -67,7 +67,7 @@ bash build/build.sh    # or: make build
 with three exceptions handled by `build/stage.sh`: pages in `source/pages/`
 install at the plugin root (Unraid only finds pages one level deep), the
 JavaScript fragments in `source/javascript/threeu/` are joined into
-`javascript/threeu.js`, and `assets/3u-icon-48.png` ships as `3u.png`, the
+`javascript/threeu.js`, and `assets/icons/3u-icon-48.png` ships as `3u.png`, the
 Plugins-page icon and the page logo.
 
 The build lints, checks `source/` against the exact file list in

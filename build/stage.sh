@@ -2,7 +2,7 @@
 # Lay out source/ the way the plugin installs: the page shells move from
 # pages/ to the plugin root (Unraid finds pages with a one-level glob), the
 # fragments in javascript/threeu/ are joined, in filename order, into
-# javascript/threeu.js, and the 48 px icon from assets/ lands as 3u.png (the
+# javascript/threeu.js, and the 48 px icon from assets/icons/ lands as 3u.png (the
 # Plugins-page row icon and the page logo). Sourced by build/build.sh and
 # tools/deploy-lib.sh.
 
@@ -20,5 +20,5 @@ threeu_stage() { # <source-dir> <out-dir>
     cat "$src/javascript/threeu"/*.js > "$tmpjs"
     mv "$tmpjs" "$out/javascript/threeu.js"
   fi
-  cp "$src/../assets/3u-icon-48.png" "$out/3u.png"
+  cp "$src/../assets/icons/3u-icon-48.png" "$out/3u.png"
 }

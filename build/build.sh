@@ -93,7 +93,7 @@ check() { # <relpath> <owner>
     rel="source/pages/$(basename "$1")"
   elif [ "$1" = "$PAYLOAD_REL/3u.png" ]; then
     # the icon is kept with the other brand files and copied in at staging
-    rel="assets/3u-icon-48.png"
+    rel="assets/icons/3u-icon-48.png"
   else
     rel="source/${1#"$PAYLOAD_REL"/}"
   fi

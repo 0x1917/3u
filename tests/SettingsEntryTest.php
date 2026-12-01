@@ -178,7 +178,7 @@ final class SettingsEntryTest {
            the payload ships at the plugin root — the same one the Plugins row
            resolves to. */
         T::eq('3u.png', $icon, 'the panel icon is the mark itself, named by its payload file');
-        T::ok(is_file(dirname(__DIR__) . '/assets/3u-icon-48.png'),
+        T::ok(is_file(dirname(__DIR__) . '/assets/icons/3u-icon-48.png'),
             'and that file ships at the plugin root, the path process_icon() falls to');
     }
 }

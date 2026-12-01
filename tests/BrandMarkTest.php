@@ -25,7 +25,7 @@ final class BrandMarkTest {
     private const ANGLE = -30.0;
 
     private static function brandDir(): string {
-        return dirname(__DIR__) . '/assets';
+        return dirname(__DIR__) . '/assets/icons';
     }
 
     private static function pageBody(string $name): string {
