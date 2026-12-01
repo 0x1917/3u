@@ -77,6 +77,8 @@ final class ApiProjectionTest {
             'get-status carries the installed plugin version');
         T::ok(is_string($data['version'] ?? null) && $data['version'] !== '',
             'the version is a non-empty string the landing panel can print');
+        T::ok(is_array($data['otherUpdaters'] ?? null),
+            'get-status lists the other update tools for the page banner');
     }
 
     public static function testPluginDisplayName(): void {

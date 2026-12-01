@@ -227,6 +227,7 @@
     notifyTest: function () { return api('notify-test', {}); },
     fmt: fmt,
     rowsForView: rowsForView,
+    othersBannerHtml: othersBannerHtml,
     VIEWS: VIEWS,
     /* type accepts plugin(s)/container(s); the row comes from the current status */
     setIgnored: function (type, id, ignored) {

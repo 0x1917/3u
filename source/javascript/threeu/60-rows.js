@@ -502,6 +502,32 @@
     if (banner) {
       if (s && s.caConflict) { banner.style.display = ''; } else { banner.style.display = 'none'; }
     }
+    renderOthersBanner(s);
+  }
+
+  /* Every other tool that checks or updates what 3U handles, while it is on: each
+     line names the tool and how to turn it off. CA Auto Update has its own
+     banner when it overlaps 3U's automatic updates, so it is not listed twice. */
+  function othersBannerHtml(s) {
+    var list = (s && s.otherUpdaters) || [], items = '', i;
+    for (i = 0; i < list.length; i++) {
+      if (!list[i] || !list[i].name) { continue; }
+      if (s.caConflict && list[i].name === 'Community Applications Auto Update') { continue; }
+      items += '<li><b>' + esc(list[i].name) + '</b>: ' + esc(list[i].action || '') + '</li>';
+    }
+    if (items === '') { return ''; }
+    return '<b>Other tools also check or update the items 3U handles.</b> 3U replaces them; '
+      + 'running both repeats the work and the notices. Turn each off:<ul class="thu-banner-list">'
+      + items + '</ul>';
+  }
+
+  function renderOthersBanner(s) {
+    var banner = document.getElementById('threeu-others-banner');
+    if (!banner || typeof banner.getElementsByClassName !== 'function') { return; }
+    var html = othersBannerHtml(s);
+    var text = banner.getElementsByClassName('thu-banner-text')[0];
+    if (text && text.innerHTML !== html) { text.innerHTML = html; }
+    banner.style.display = html === '' ? 'none' : '';
   }
 
   function settingsPanelPresent() { return document.getElementById('threeu-settings') !== null; }

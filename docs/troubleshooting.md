@@ -174,6 +174,12 @@ Derived state lives in RAM and is copied to flash on a clean shutdown. After a
 crash or power cut it's rebuilt by the next check; select **Check now** to
 rebuild it sooner.
 
+## The page warns about other update tools
+
+While Unraid's own plugin or Docker update check, CA Auto Update, Appdata
+Backup's update after backup, or Fix Common Problems is active, the 3U page
+lists each one and how to turn it off. The warning goes away once they're off.
+
 ## 3U and CA Auto Update both update the same items
 
 3U warns when Community Applications Auto Update is scheduled to update

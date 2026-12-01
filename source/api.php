@@ -179,6 +179,8 @@ case 'get-status':
         'checking' => threeu_check_running($state),
         'checkingPid' => $state['checkingPid'] ?? null,
         'caConflict' => threeu_ca_conflict($P, $settings),
+        // every other tool that checks or updates what 3U handles, and how to turn it off
+        'otherUpdaters' => threeu_other_updaters($P),
         'settingsDigest' => substr(md5(json_encode($settings)), 0, 6),
         'lastError' => $state['lastError'] ?? null,
         // the last finished update run: a dropped DONE line is recognised against it

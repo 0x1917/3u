@@ -614,6 +614,7 @@ button.thu-btn.thu-check-now[aria-busy="true"] i.fa { animation: thu-spin 1.1s l
 
 .threeu-banner i.fa { color: var(--tu-amber); font-size: 18px; }
 .threeu-banner .thu-banner-text { flex: 1 1 300px; }
+.threeu-banner ul.thu-banner-list { margin: 4px 0 0; padding-left: 18px; }
 .threeu-banner.thu-banner-error { border-color: var(--tu-red); background: rgba(226, 87, 76, 0.10); }
 .threeu-banner.thu-banner-error i.fa { color: var(--tu-red); }
 .threeu-banner .thu-banner-actions { display: flex; gap: var(--tu-space); }

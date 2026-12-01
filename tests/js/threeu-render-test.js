@@ -1731,6 +1731,26 @@ const WARN_ROWS = [
   filterRow('u2', { available: true, actionable: true, ageDays: 1 })
 ];
 const warnPage = boot(undefined, filterDoc(WARN_ROWS));
+
+// The other-updaters banner: one line per tool with how to turn it off; CA Auto
+// Update is left to its own banner while it overlaps 3U
+{
+  const html = warnPage.api.othersBannerHtml;
+  const others = [
+    { name: "Unraid's Docker update check", action: 'Settings > Notification Settings > Docker update notification: Never check' },
+    { name: 'Community Applications Auto Update', action: 'Settings > Auto Update Applications: turn off plugin and container updates' }
+  ];
+  eq('', html({ otherUpdaters: [] }), 'no other tool: no banner');
+  eq('', html(null), 'no status yet: no banner');
+  const both = html({ otherUpdaters: others, caConflict: false });
+  eq(true, both.indexOf("Unraid&#39;s Docker update check") >= 0 || both.indexOf("Unraid's Docker update check") >= 0,
+    'the banner names Unraid\'s own Docker check');
+  eq(true, both.indexOf('Never check') >= 0, 'and says how to turn it off');
+  eq(true, both.indexOf('Community Applications Auto Update') >= 0, 'every tool is listed');
+  const ca = html({ otherUpdaters: others, caConflict: true });
+  eq(true, ca.indexOf('Community Applications Auto Update') < 0 && ca.indexOf('Docker update check') >= 0,
+    'CA Auto Update is not repeated while its own overlap banner shows');
+}
 const warnView = warnPage.bars.containers.view;
 eq('Updates (1) | Not offered (1) | Errors (1) | Ignored (1) | All (4)', optLabels(warnView),
   'the picker offers no Warnings group');

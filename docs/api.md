@@ -39,6 +39,7 @@ Returns the state document. No input.
 | `checking`        | boolean         | A check is running                                                                                                          |
 | `checkingPid`     | integer or null | Its process id                                                                                                              |
 | `caConflict`      | boolean         | Community Applications Auto Update also updates items 3U updates automatically                                              |
+| `otherUpdaters`   | array           | Other tools that check or update what 3U handles, as `{name, action}`; `action` says how to turn it off                     |
 | `settingsDigest`  | string          | Short digest of the active settings                                                                                         |
 | `lastError`       | string or null  | Run-level failure: `network`, `docker`, or `partial` (a whole phase produced nothing). Item failures stay on their row      |
 | `lastUpdate`      | object or null  | The last update run: `{ts, mode, attempted, updated, skipped, failures:[{id, exit, reason}]}`                               |

@@ -23,6 +23,11 @@ Tabs="true"
     </div>
   </div>
 
+  <div class="threeu-banner" id="threeu-others-banner" style="display:none">
+    <i class="fa fa-exclamation-triangle"></i>
+    <div class="thu-banner-text"></div>
+  </div>
+
   <div class="threeu-banner thu-banner-error thu-lasterror" style="display:none">
     <i class="fa fa-exclamation-triangle"></i>
     <span class="thu-banner-text"></span>
