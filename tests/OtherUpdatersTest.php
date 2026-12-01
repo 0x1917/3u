@@ -11,7 +11,9 @@ final class OtherUpdatersTest {
                 'caPlugin' => "$d/plugins/ca.update.applications.plg",
                 'appdataBackupConfig' => "$d/appdata.backup/config.json",
                 'fcpPlugin' => "$d/plugins/fix.common.problems.plg",
-                'fcpIgnoreList' => "$d/fcp-ignoreList.json", 'dockerTmp' => "$d/docker-tmp", 'dir' => $d];
+                'fcpIgnoreList' => "$d/fcp-ignoreList.json", 'dockerTmp' => "$d/docker-tmp",
+                'fcpSettings' => "$d/fcp-settings.json", 'caAppsPlugin' => "$d/plugins/community.applications.plg",
+                'caAppsCfg' => "$d/ca.cfg", 'dir' => $d];
     }
 
     private static function names(array $P): array {
@@ -66,5 +68,35 @@ final class OtherUpdatersTest {
         T::eq(false, $has(), 'a skipped container is never updated');
         $write(['containerSettings' => ['plex' => ['updateContainer' => 'yes', 'skip' => 'no']]]);
         T::eq(true, $has(), 'a container set to yes is');
+    }
+
+    /** CA's own update check is on unless its setting says no; it runs on every Apps tab visit. */
+    public static function testCommunityApplicationsUpdateCheck(): void {
+        $P = self::box();
+        $has = fn () => in_array("Community Applications' update check", self::names($P), true);
+        T::eq(false, $has(), 'CA not installed: nothing to say');
+        touch($P['caAppsPlugin']);
+        T::eq(true, $has(), 'installed with no setting saved: its default is on');
+        file_put_contents($P['caAppsCfg'], "notifications=\"yes\"\nupdateCheck=\"yes\"\n");
+        T::eq(true, $has(), 'updateCheck yes: named');
+        file_put_contents($P['caAppsCfg'], "updateCheck=\"no\"\n");
+        T::eq(false, $has(), 'updateCheck no: not named');
+    }
+
+    /** Fix Common Problems' scheduled scan notifies about out-of-date plugins while it runs with warning notifications. */
+    public static function testFixCommonProblemsOwnScan(): void {
+        $P = self::box();
+        touch($P['dynamixFlash'] . '/plugin-check.cron');
+        touch($P['dynamixFlash'] . '/docker-update.cron');
+        touch($P['fcpPlugin']);
+        $fcp = fn () => array_values(array_filter(threeu_other_updaters($P), fn ($o) => $o['name'] === 'Fix Common Problems'))[0]['action'] ?? null;
+        T::eq(null, $fcp(), 'no background scan (its default): nothing to say');
+        file_put_contents($P['fcpSettings'], json_encode(['frequency' => 'daily', 'notifications' => 'all']));
+        T::ok(str_contains((string)$fcp(), 'Errors Only'), 'a daily scan that notifies warnings: say how to quiet it');
+        file_put_contents($P['fcpSettings'], json_encode(['frequency' => 'daily', 'notifications' => 'errors']));
+        T::eq(null, $fcp(), 'errors-only notifications: its out-of-date warnings stay quiet');
+        file_put_contents($P['fcpSettings'], json_encode(['frequency' => 'daily', 'notifications' => 'all']));
+        file_put_contents($P['caSettings'], json_encode(['Global' => 'true']));
+        T::eq(null, $fcp(), 'CA Auto Update updating every plugin: FCP skips the check');
     }
 }

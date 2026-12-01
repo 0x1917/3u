@@ -48,6 +48,10 @@ function threeu_paths(array $overrides = []): array {
         'fcpPlugin'     => '/var/log/plugins/fix.common.problems.plg',
         // its ignore list, keyed by the warning text without tags, as FCP reads it
         'fcpIgnoreList' => '/boot/config/plugins/fix.common.problems/ignoreList.json',
+        'fcpSettings'   => '/boot/config/plugins/fix.common.problems/settings.json',
+        // Community Applications' own update check (Apps > Settings), run on every Apps tab visit
+        'caAppsPlugin'  => '/var/log/plugins/community.applications.plg',
+        'caAppsCfg'     => '/boot/config/plugins/community.applications/community.applications.cfg',
         // FCP's own test for a running Docker (helpers.php: is_dir /var/lib/docker/tmp)
         'dockerTmp'     => '/var/lib/docker/tmp',
         'notifyScript'  => '/usr/local/emhttp/plugins/dynamix/scripts/notify',
@@ -99,8 +103,9 @@ function threeu_ca_conflict(array $P, array $settings): bool {
  * setting to change: [['name' => ..., 'action' => ...], ...], only those in use.
  * Unraid's checks are on while their cron file exists; CA Auto Update while its
  * own cron files do; Appdata Backup for a container whose effective
- * "Update after backup" is yes. Fix Common Problems updates nothing, but it
- * repeats 3U's plugin warnings and flags Unraid's plugin check once it is off.
+ * "Update after backup" is yes; Community Applications while its own update
+ * check is on. Fix Common Problems updates nothing, but its scan notifies about
+ * out-of-date plugins and flags Unraid's checks once they are off.
  */
 function threeu_other_updaters(array $P): array {
     $out = [];
@@ -109,6 +114,12 @@ function threeu_other_updaters(array $P): array {
         'action' => 'Settings > Notification Settings > Plugins update notification: Never check'];
     if (is_file($d . '/docker-update.cron')) $out[] = ['name' => "Unraid's Docker update check",
         'action' => 'Settings > Notification Settings > Docker update notification: Never check'];
+    // CA's check defaults to on: only an explicit "no" turns it off
+    if (is_file($P['caAppsPlugin'])) {
+        $cfg = is_file($P['caAppsCfg']) ? (@parse_ini_file($P['caAppsCfg']) ?: []) : [];
+        if (($cfg['updateCheck'] ?? 'yes') !== 'no') $out[] = ['name' => "Community Applications' update check",
+            'action' => 'Apps > Settings > Allow CA to check for updates to applications: No (it checks every plugin and container each time the Apps tab opens)'];
+    }
     $ca = dirname($P['caSettings']);
     if (is_file($P['caPlugin']) && (is_file($ca . '/plugin_update.cron') || is_file($ca . '/docker_update.cron'))) {
         $out[] = ['name' => 'Community Applications Auto Update',
@@ -128,11 +139,19 @@ function threeu_other_updaters(array $P): array {
             }
         }
     }
-    /* Fix Common Problems warns while Unraid's own checks are off (unless CA Auto
-       Update schedules that type), exactly as its tests.php decides; only a
-       warning its ignore list does not already silence is worth naming */
+    /* Fix Common Problems, read as its tests.php decides: its scheduled scan
+       reports every plugin that is not up to date (skipped while CA Auto Update
+       updates every plugin) and notifies about those warnings; and it warns while
+       Unraid's own checks are off, unless its ignore list silences that warning */
     if (is_file($P['fcpPlugin'])) {
         $ignored = threeu_json_read($P['fcpIgnoreList']) ?? [];
+        $fcp = threeu_json_read($P['fcpSettings']) ?? [];
+        $caAuto = threeu_json_read($P['caSettings']) ?? [];
+        $steps = [];
+        if (($fcp['frequency'] ?? 'disabled') !== 'disabled' && ($fcp['notifications'] ?? 'all') === 'all'
+                && ($caAuto['Global'] ?? '') !== 'true')
+            $steps[] = 'its scheduled scan notifies every plugin that is not up to date: set Tools > Fix Common Problems > '
+                . 'Send notifications on errors to Errors Only';
         $nags = [];
         if (!is_file($d . '/plugin-check.cron') && !is_file($ca . '/plugin_update.cron')
                 && !isset($ignored['Plugin Update Check not enabled']))
@@ -141,9 +160,9 @@ function threeu_other_updaters(array $P): array {
                 && !is_file($ca . '/docker_update.cron')
                 && !isset($ignored['Docker Update Check not enabled']))
             $nags[] = '"Docker Update Check not enabled"';
-        if ($nags) $out[] = ['name' => 'Fix Common Problems',
-            'action' => 'ignore its ' . implode(' and ', $nags) . ' warning' . (count($nags) > 1 ? 's' : '')
-                . ' (Tools > Fix Common Problems > Ignore Warning)'];
+        if ($nags) $steps[] = 'ignore its ' . implode(' and ', $nags) . ' warning' . (count($nags) > 1 ? 's' : '')
+            . ' (Tools > Fix Common Problems > Ignore Warning)';
+        if ($steps) $out[] = ['name' => 'Fix Common Problems', 'action' => implode('; ', $steps)];
     }
     return $out;
 }
