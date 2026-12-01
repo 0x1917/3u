@@ -127,7 +127,7 @@ chmod 755 "$STAGE/$PAYLOAD_REL/event/stopping"
 # reports the version it was installed as. The checkout copy can drift; the
 # install verify gate compares `3u version` against this value.
 HELPERS="$STAGE/$PAYLOAD_REL/include/helpers.php"
-sed -i "s/define('THREEU_VERSION', '[^']*'/define('THREEU_VERSION', '$VERSION'/" "$HELPERS"
+perl -pi -e "s/define\\('THREEU_VERSION', '[^']*'/define('THREEU_VERSION', '$VERSION'/" "$HELPERS"
 grep -q "define('THREEU_VERSION', '$VERSION')" "$HELPERS" \
   || { echo 'FATAL: cannot stamp THREEU_VERSION into the packaged helpers.php' >&2; exit 1; }
 echo "stamped THREEU_VERSION=$VERSION into the packaged include/helpers.php"

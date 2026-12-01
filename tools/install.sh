@@ -74,10 +74,11 @@ if [ "$BUMP" = 1 ] && [ -z "$VERSION_ARG" ]; then
   NEXT="$(bash "$DEPLOY_ROOT/build/bump-version.sh" "$CUR")" || \
     deploy_fail 2 "cannot bump version '$CUR' — see build/bump-version.sh"
   if [ "$DRY_RUN" = 0 ]; then
-    sed -i "s/<!ENTITY version \"[^\"]*\">/<!ENTITY version \"$NEXT\">/" "$DEPLOY_ROOT/3u.plg"
+    # perl -pi, not sed -i: sed's in-place flag differs between GNU and macOS
+    perl -pi -e "s/<!ENTITY version \"[^\"]*\">/<!ENTITY version \"$NEXT\">/" "$DEPLOY_ROOT/3u.plg"
     # THREEU_VERSION is the constant the build lints against the plg entity, so
     # the bump has to move both or the build stops on "bump them together".
-    sed -i "s/define('THREEU_VERSION', '[^']*')/define('THREEU_VERSION', '$NEXT')/" \
+    perl -pi -e "s/define\\('THREEU_VERSION', '[^']*'\\)/define('THREEU_VERSION', '$NEXT')/" \
       "$DEPLOY_ROOT/source/include/helpers.php"
     deploy_say "version bumped $CUR -> $NEXT (3u.plg + helpers.php; commit them with the batch)"
   fi
