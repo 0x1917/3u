@@ -27,7 +27,6 @@ Usage: tools/install.sh [options]
   --identity FILE    private key for the SSH connection
   --version VERSION  package version (default: the 3u.plg version entity)
   --selftest         run the plugin self test on the server after the install
-  --no-bump          accepted and ignored: a deploy never changes the version
   --dry-run          print the plan, change nothing
   -h, --help         show this help
 
@@ -52,7 +51,6 @@ while [ $# -gt 0 ]; do
     --version)   [ $# -ge 2 ] || deploy_fail 2 "--version needs a value"; VERSION_ARG="$2"; shift 2 ;;
     --version=*) VERSION_ARG="${1#*=}"; shift ;;
     --selftest)  RUN_SELFTEST=1; shift ;;
-    --no-bump)   shift ;;
     --dry-run)   DRY_RUN=1; shift ;;
     -h|--help)   usage; exit 0 ;;
     *)           usage >&2; deploy_fail 2 "unknown option: $1" ;;
