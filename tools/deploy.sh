@@ -76,7 +76,9 @@ trap 'rm -rf "$TMP"' EXIT
 STAGE="$TMP/stage"
 deploy_stage "$STAGE"
 
-mapfile -t FILES < <(deploy_payload_files "$STAGE")
+# a read loop, not mapfile: macOS ships bash 3.2, which has no mapfile
+FILES=()
+while IFS= read -r f; do FILES+=("$f"); done < <(deploy_payload_files "$STAGE")
 [ "${#FILES[@]}" -gt 0 ] || deploy_fail 2 "no payload files under $PAYLOAD_DIR"
 
 deploy_say "3U deploy"
@@ -113,8 +115,9 @@ deploy_step "copy ${#FILES[@]} files"
 # lifted to the install root and the frontend controller assembled, the same
 # mapping build/build.sh applies to the package. The server is written only by
 # the tar below.
+# COPYFILE_DISABLE and --no-xattrs: no macOS ._* files or attributes on the server.
 st=0
-( cd "$STAGE" && tar -czf - . ) | deploy_ssh "mkdir -p $THREEU_DEPLOY_DIR && tar -C $THREEU_DEPLOY_DIR -xzf -" || st=$?
+( cd "$STAGE" && COPYFILE_DISABLE=1 tar --no-xattrs -czf - . ) | deploy_ssh "mkdir -p $THREEU_DEPLOY_DIR && tar -C $THREEU_DEPLOY_DIR -xzf -" || st=$?
 if [ "$st" -ne 0 ]; then
   deploy_fail 4 "copy failed (tar/ssh exit $st). Nothing was changed on the server beyond a partial copy; fix the error and run 'make deploy' again."
 fi

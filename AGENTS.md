@@ -49,7 +49,7 @@ schedule. It ships as a `.plg` manifest and a `.txz` package, and is public.
 ## Loop
 
 ```bash
-make test       # PHP tests (provisions tools/php on first run)
+make test       # PHP tests (uses the system PHP 8.4+, else provisions one)
 make lint       # lint and static checks
 make test-js    # JavaScript tests (node)
 make build      # package into dist/

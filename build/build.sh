@@ -149,12 +149,19 @@ find "$STAGE" -mindepth 1 -type d -empty -delete
 echo "== txz =="
 NAME="3u-$VERSION-x86_64-1"
 mkdir -p dist
-tar --numeric-owner --owner=0 --group=0 -cJf "dist/$NAME.txz" -C "$STAGE" .
+# COPYFILE_DISABLE and --no-xattrs keep macOS tar from packing ._* AppleDouble
+# files and Apple extended attributes; GNU tar ignores the first, accepts the second
+COPYFILE_DISABLE=1 tar --no-xattrs --numeric-owner --owner=0 --group=0 -cJf "dist/$NAME.txz" -C "$STAGE" .
 echo "dist/$NAME.txz"
 
+# macOS tar hides ._* entries from its own listing, so check the raw archive too
+if xz -dc "dist/$NAME.txz" | LC_ALL=C grep -aqE '(^|/)\._[^/]|LIBARCHIVE\.xattr|SCHILY\.xattr'; then
+  echo "txz carries macOS metadata (._* files or extended attributes)"; exit 1
+fi
+
 # txz listing must match the manifest exactly (no extras, no missing; dirs excluded)
-LISTING=$(tar -tf "dist/$NAME.txz" | sed -e '/^\.\/$/d' -e 's#^\./##' -e '/\/$/d' | sort)
-EXPECTED=$(printf '%s\n' "${MANIFEST[@]}" | sort)
+LISTING=$(tar -tf "dist/$NAME.txz" | sed -e '/^\.\/$/d' -e 's#^\./##' -e '/\/$/d' | LC_ALL=C sort)
+EXPECTED=$(printf '%s\n' "${MANIFEST[@]}" | LC_ALL=C sort)
 if [ "$LISTING" != "$EXPECTED" ]; then
   echo "txz listing mismatch:"; diff <(echo "$EXPECTED") <(echo "$LISTING") || true
   exit 1

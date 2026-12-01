@@ -78,12 +78,12 @@ deploy_stage() { # <target-dir>
 
 # Paths of the staged files, sorted, relative to the plugin directory.
 deploy_payload_files() { # <stage-dir>
-  ( cd "$1" && find . -type f | sed 's#^\./##' | sort )
+  ( cd "$1" && find . -type f | sed 's#^\./##' | LC_ALL=C sort )
 }
 
 # md5 lines of the staged files, in the format `md5sum -c` reads.
 deploy_payload_md5() { # <stage-dir>
-  ( cd "$1" && find . -type f | sed 's#^\./##' | sort | xargs md5sum )
+  ( cd "$1" && find . -type f | sed 's#^\./##' | LC_ALL=C sort | xargs md5sum )
 }
 
 deploy_require_target() {

@@ -714,6 +714,8 @@ final class ApiProjectionTest {
      * is stale.
      */
     public static function testStrandedCheckingFlagIsNotReportedAsRunning(): void {
+        // the liveness check reads /proc, which Unraid has and macOS does not
+        if (!is_dir('/proc/self')) { T::ok(true, 'skipped: no /proc on this host'); return; }
         $dead = self::deadPid();
 
         // the stranded case: the flag is set, the pid is gone

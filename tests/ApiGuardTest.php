@@ -31,7 +31,9 @@ final class ApiGuardTest {
         $port = (int)substr($name, strrpos($name, ':') + 1);
         if ($port <= 0) { return [null, 'no free port']; }
 
-        $cmd = escapeshellarg(PHP_BINARY) . ' -S 127.0.0.1:' . $port
+        /* no auto_prepend_file: on Unraid, php.ini prepends the web UI's own
+           request guard, which would answer before api.php's guard is reached */
+        $cmd = escapeshellarg(PHP_BINARY) . ' -d auto_prepend_file= -S 127.0.0.1:' . $port
             . ' -t ' . escapeshellarg($src);
         /* inherit the caller's environment (a provisioned PHP needs its own
            LD_LIBRARY_PATH) and add the flags this probe wants on top */

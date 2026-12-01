@@ -121,7 +121,7 @@ deploy_connect
 
 deploy_step "upload release files"
 st=0
-( cd "$DEPLOY_ROOT/dist" && tar -czf - 3u.plg "3u-$VERSION-x86_64-1.txz" ) \
+( cd "$DEPLOY_ROOT/dist" && COPYFILE_DISABLE=1 tar --no-xattrs -czf - 3u.plg "3u-$VERSION-x86_64-1.txz" ) \
   | deploy_ssh "mkdir -p $FLASH_DIR && tar -C $FLASH_DIR -xzf -" || st=$?
 if [ "$st" -ne 0 ]; then
   deploy_fail 4 "upload to $THREEU_DEPLOY_HOST:$FLASH_DIR failed (exit $st)"

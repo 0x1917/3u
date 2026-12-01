@@ -2,33 +2,29 @@
 
 ## Tools
 
-| Tool                   | Use                                                                   |
-| ---------------------- | --------------------------------------------------------------------- |
-| PHP 8.x CLI            | Tests and the build                                                   |
-| bash, tar              | The build                                                             |
-| make, ssh, tar, md5sum | Deploying ([deployment.md](deployment.md))                            |
-| node                   | JavaScript tests (`make test-js`); lint skips its JS check without it |
-| docker                 | Running the PHP tests on a non-Linux host                             |
+| Tool                   | Use                                                                    |
+| ---------------------- | ---------------------------------------------------------------------- |
+| PHP 8.4+ CLI           | Tests and the build; needs the `simplexml`, `dom`, and `curl` modules  |
+| bash, tar, xz, perl    | The build                                                              |
+| make, ssh, tar, md5sum | Deploying ([deployment.md](deployment.md))                             |
+| node                   | JavaScript tests (`make test-js`); lint skips its JS check without it  |
 
 There's no test framework or Composer dependency.
 
 ## Local PHP
 
-`make test` and `make lint` run `tools/php`, which uses a PHP 8.4 that
-`tools/provision-php.sh` unpacks from Debian packages into `tools/php-root/`
-(git-ignored, no root needed). `make` runs it when needed.
+`make test`, `make lint`, `make build`, and `make deploy` run `tools/php`,
+which picks a PHP in this order:
 
-That PHP only runs on **Linux x86_64**, and `build/build.sh` needs GNU `sed`
-and `sha256sum`. On macOS, run the tests in the PHP image with `tools/php`
-replaced by a shim:
+1. **The machine's own `php`**, when it's 8.4 or newer and has `simplexml`,
+   `dom`, and `curl`. On macOS, `brew install php` provides it. Unraid's
+   built-in PHP qualifies too.
+2. **A Debian PHP 8.4** that `tools/provision-php.sh` unpacks into
+   `tools/php-root/` (git-ignored, no root needed). `make` does this when step
+   1 finds nothing. It needs Linux x86_64 and `dpkg`, which is what CI uses.
 
-```bash
-printf '#!/bin/sh\nexec php "$@"\n' > /tmp/php-shim && chmod +x /tmp/php-shim
-docker run --rm -v "$PWD":/w -v /tmp/php-shim:/w/tools/php:ro -w /w php:8.4-cli php tests/run.php
-docker run --rm -v "$PWD":/w -v /tmp/php-shim:/w/tools/php:ro -w /w php:8.4-cli php tests/run.php --lint
-```
-
-The image has no node, so run `make test-js` on the host.
+The build and deploy scripts run on macOS and Linux alike, and
+`tests/PortableShellTest.php` keeps them that way.
 
 ## Tests and lint
 

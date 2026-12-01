@@ -1,4 +1,19 @@
 #!/bin/bash
+# The PHP the tests, lint, and build run on.
+#
+# 1. The machine's own `php`, when it is 8.4 or newer and has the extensions
+#    the build uses (Unraid, macOS with `brew install php`, most dev boxes).
+# 2. Otherwise the Debian PHP 8.4 that tools/provision-php.sh unpacks into
+#    tools/php-root/ (CI, a bare Linux x86_64 host). Unpacking it needs dpkg,
+#    and it runs only on Linux x86_64.
+if command -v php >/dev/null 2>&1 \
+  && php -r 'exit(PHP_VERSION_ID >= 80400 && extension_loaded("simplexml") && extension_loaded("dom") && extension_loaded("curl") ? 0 : 1);' >/dev/null 2>&1; then
+  # Match the bare Debian copy, which reads no php.ini. Unraid's php.ini runs
+  # the web UI's request guard before every script (auto_prepend_file) and
+  # sends error_log() to /var/log/phplog; the tests expect neither.
+  exec php -d auto_prepend_file= -d error_log= "$@"
+fi
+
 ROOT="$(cd "$(dirname "$0")" && pwd)/php-root"
 LD_LIBRARY_PATH="$ROOT/usr/lib/x86_64-linux-gnu" \
   exec "$ROOT/usr/bin/php8.4" \

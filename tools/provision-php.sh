@@ -8,6 +8,14 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# The packages are Linux x86_64 binaries, unpacked with dpkg. Anywhere else,
+# install PHP 8.4+ instead; tools/php uses it before this copy.
+if [ "$(uname -s)-$(uname -m)" != "Linux-x86_64" ] || ! command -v dpkg >/dev/null 2>&1; then
+  echo "provision-php: needs Linux x86_64 with dpkg. Install PHP 8.4 or newer with" >&2
+  echo "  the simplexml, dom, and curl extensions instead (macOS: brew install php)." >&2
+  exit 1
+fi
+
 BASE="http://deb.debian.org/debian/pool/main"
 mkdir -p php-root
 
@@ -18,7 +26,7 @@ resolve() { # <poolpath> <pkgname> <pinned-file>
   local pool="$1" pkg="$2" pinned="$3" latest
   latest=$(curl -sL --max-time 30 "$BASE/$pool/" \
     | grep -o "href=\"[^\"]*amd64\.deb\"" | cut -d'"' -f2 \
-    | grep -E "^${pkg}_[0-9].*[~+]deb13u[0-9]+_" | sort -V | tail -1 || true)
+    | grep -E "^${pkg}_[0-9].*[~+]deb13u[0-9]+_" | LC_ALL=C sort -V | tail -1 || true)
   if [ -n "$latest" ]; then echo "$pool/$latest"; else echo "$pool/$pinned"; fi
 }
 
@@ -41,17 +49,10 @@ fetch "$(resolve 'libs/libsodium' 'libsodium23' 'libsodium23_1.0.18-1+deb13u1_am
 fetch "$(resolve 'a/argon2' 'libargon2-1' 'libargon2-1_0~20190702+dfsg-6_amd64.deb')"
 fetch "$(resolve 'libx/libxml2' 'libxml2' 'libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3_amd64.deb')"
 
-# tools/php wrapper
-cat > php <<'EOF'
-#!/bin/bash
-ROOT="$(cd "$(dirname "$0")" && pwd)/php-root"
-LD_LIBRARY_PATH="$ROOT/usr/lib/x86_64-linux-gnu" \
-  exec "$ROOT/usr/bin/php8.4" \
-    -d extension_dir="$ROOT/usr/lib/php/20240924" \
-    -d extension=simplexml -d extension=dom -d extension=curl "$@"
-EOF
-chmod +x php
-
-./php -v
-./php -r 'foreach (["simplexml","dom","curl","json","date","pcre"] as $e) { $x = extension_loaded($e) ? "ok" : "MISSING"; echo str_pad($e, 12), $x, PHP_EOL; }'
-echo "provisioned: tools/php"
+# Check the unpacked copy itself: tools/php would prefer a system PHP.
+P="php-root/usr/bin/php8.4"
+run() { LD_LIBRARY_PATH="php-root/usr/lib/x86_64-linux-gnu" "$P" -d extension_dir="php-root/usr/lib/php/20240924" \
+  -d extension=simplexml -d extension=dom -d extension=curl "$@"; }
+run -v
+run -r 'foreach (["simplexml","dom","curl","json","date","pcre"] as $e) { $x = extension_loaded($e) ? "ok" : "MISSING"; echo str_pad($e, 12), $x, PHP_EOL; }'
+echo "provisioned: tools/php-root"
