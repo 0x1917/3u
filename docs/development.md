@@ -118,10 +118,12 @@ Releases are automatic. Two workflows run:
 To release:
 
 1. Run `make bump-version`. It sets the next version in `3u.plg` and
-   `helpers.php`, and adds a `###<date>` section to `<CHANGES>` listing the
-   commits since the last release. `ARGS=--dry-run` previews it, and
+   `helpers.php`, adds a `###<date>` section to `<CHANGES>` listing the
+   commits since the last release, and commits both files as
+   `Release <version>`. `ARGS=--dry-run` previews it, and
    `ARGS="--version X"` picks the version.
-2. Edit the notes if you like, commit, and push to `master`.
+2. Push to `master`. To change the notes first, edit `3u.plg` and amend the
+   commit.
 
 It refuses to run twice for one release: a version without a tag is already
 prepared.

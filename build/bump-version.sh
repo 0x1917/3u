@@ -1,7 +1,8 @@
 #!/bin/bash
 # Prepare a release: stamp the next version into 3u.plg and helpers.php, and add
-# a CHANGES entry for it. Nothing is committed, built, or deployed; commit the
-# result and push it to master, and CI tags and publishes the release.
+# a CHANGES entry for it, and commit the two files as "Release <version>".
+# Nothing is pushed, built, or deployed; push the commit to master, and CI tags
+# and publishes the release. To change the notes, edit 3u.plg and amend.
 #
 #   build/bump-version.sh [--dry-run] [--version VERSION]
 #
@@ -59,6 +60,10 @@ CUR="$(sed -n 's/^<!ENTITY version "\([^"]*\)">.*/\1/p' "$PLG" | head -1)"
 git rev-parse -q --verify "refs/tags/$CUR" >/dev/null \
   || fail "$CUR has no release tag, so it is already prepared. Push it to master to publish it, or run 'git fetch --tags' if the tag is missing locally."
 
+# The release commit takes these two files whole, so they must hold nothing else
+git diff --quiet HEAD -- "$PLG" "$HELPERS" \
+  || fail "$PLG or $HELPERS has uncommitted changes; commit or discard them first"
+
 NOTES="$(git log --no-merges --format='- %s' "$CUR..HEAD")"
 [ -n "$NOTES" ] || fail "nothing is committed since $CUR"
 # 3u.plg is XML: a commit subject may hold & or <
@@ -102,6 +107,8 @@ DAY="$DAY" NOTES="$NOTES" perl -0pi -e '
 grep -q "<!ENTITY version \"$NEXT\">" "$PLG" || fail "could not write $NEXT into $PLG"
 grep -q "define('THREEU_VERSION', '$NEXT')" "$HELPERS" || fail "could not write $NEXT into $HELPERS"
 
-printf 'bumped %s -> %s in %s and %s\n\n###%s\n%s\n\n' "$CUR" "$NEXT" "$PLG" "$HELPERS" "$DAY" "$NOTES"
-printf 'Edit the notes in %s if you like, then commit and push to master to publish:\n' "$PLG"
-printf '  git commit -am "Release %s" && git push origin HEAD:master\n' "$NEXT"
+git commit -q -m "Release $NEXT" -- "$PLG" "$HELPERS" || fail "could not commit the release"
+
+printf 'committed Release %s (from %s)\n\n###%s\n%s\n\n' "$NEXT" "$CUR" "$DAY" "$NOTES"
+printf 'Push it to master to publish:\n  git push origin HEAD:master\n'
+printf 'To change the notes first, edit %s and run: git commit --amend --no-edit %s\n' "$PLG" "$PLG"

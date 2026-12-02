@@ -457,8 +457,20 @@ final class DeployWorkflowTest {
         [$code] = self::bump($dir, ['--version', '2000.01.01']);
         T::eq(2, $code, 'a pinned version that sorts before the current one is refused');
 
+        file_put_contents("$dir/3u.plg", "\n", FILE_APPEND);
+        [$code, , $err] = self::bump($dir, ['--version', '2099.01.02']);
+        T::eq(2, $code, 'uncommitted changes to 3u.plg are refused');
+        T::ok(str_contains($err, 'uncommitted'), 'and it says why');
+        self::git($dir, 'checkout', '--', '3u.plg');
+
         [$code, $out, $err] = self::bump($dir, ['--version', '2099.01.02']);
         T::eq(0, $code, 'a release is prepared: ' . $out . $err);
+        [, $subject] = self::git($dir, 'log', '-1', '--format=%s');
+        T::eq('Release 2099.01.02', trim($subject), 'and committed as the release');
+        [, $status] = self::git($dir, 'status', '--porcelain');
+        T::eq('', trim($status), 'leaving nothing uncommitted');
+        [, $files] = self::git($dir, 'show', '--name-only', '--format=', 'HEAD');
+        T::eq("3u.plg\nsource/include/helpers.php", trim($files), 'the commit holds the two version files');
         $after = (string)file_get_contents("$dir/3u.plg");
         T::ok(str_contains($after, '<!ENTITY version "2099.01.02">'), 'the plg carries the new version');
         T::ok(str_contains((string)file_get_contents("$dir/source/include/helpers.php"),
@@ -472,7 +484,6 @@ final class DeployWorkflowTest {
         [$code] = self::bump($dir);
         T::eq(2, $code, 'an untagged version is already prepared, so a second run is refused');
 
-        self::git($dir, 'commit', '-qam', 'Release 2099.01.02');
         self::git($dir, 'tag', '2099.01.02');
         [$code, , $err] = self::bump($dir, [], '2099.01.02');
         T::eq(2, $code, 'nothing committed since the release is refused');
@@ -481,7 +492,7 @@ final class DeployWorkflowTest {
         self::git($dir, 'commit', '-q', '--allow-empty', '-m', 'Fix D');
         [$code, $out] = self::bump($dir, [], '2099.01.02');
         T::eq(0, $code, 'a second release the same day is prepared');
-        T::ok(str_contains($out, '2099.01.02 -> 2099.01.02a'), 'with the next letter');
+        T::ok(str_contains($out, 'committed Release 2099.01.02a (from 2099.01.02)'), 'with the next letter');
         $after = (string)file_get_contents("$dir/3u.plg");
         T::ok(str_contains($after, "###2099.01.02\n- Fix D\n- Add C"), 'and joins that day\'s section');
         T::eq(1, substr_count($after, '###2099.01.02'), 'with one heading per day');
