@@ -95,14 +95,12 @@ lint fails.
 
 - **Every release needs a new version.** Unraid skips a package whose version
   is already installed, so a release under an old version never reaches users.
-  `make prepare-release` sets the next one. Deploys keep the version and
+  `make bump-version` sets the next one. Deploys keep the version and
   reinstall the package instead.
 - **Letters, not numbers.** Unraid compares versions as strings, so
   `2026.10.13.10` would sort before `.9`.
 - **No hyphens.** Package tools split file names on hyphens, so
   `2026.11.01-v1` would install as a second package.
-
-`build/bump-version.sh` computes the next version.
 
 ## Releasing
 
@@ -119,7 +117,7 @@ Releases are automatic. Two workflows run:
 
 To release:
 
-1. Run `make prepare-release`. It sets the next version in `3u.plg` and
+1. Run `make bump-version`. It sets the next version in `3u.plg` and
    `helpers.php`, and adds a `###<date>` section to `<CHANGES>` listing the
    commits since the last release. `ARGS=--dry-run` previews it, and
    `ARGS="--version X"` picks the version.

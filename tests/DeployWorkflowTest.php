@@ -355,44 +355,6 @@ final class DeployWorkflowTest {
             'dist/3u.plg carries the entity version');
     }
 
-    /**
-     * The version is CalVer of the BUILD day; a later build that day takes the
-     * next letter. Unraid compares plugin versions as strings, so every next
-     * version must also sort after the one before it by strcmp.
-     */
-    public static function testTheVersionCounterAdvancesAndKeepsThePackageName(): void {
-        /* (version, pinned build day) => next version */
-        $cases = [
-            ['2026.11.04b', '2026.11.12', '2026.11.12'],     // a new day drops the old letter
-            ['2026.11.12', '2026.11.12', '2026.11.12a'],     // same day, second build
-            ['2026.11.12a', '2026.11.12', '2026.11.12b'],
-            ['2026.11.12y', '2026.11.12', '2026.11.12z'],
-        ];
-        foreach ($cases as [$in, $today, $want]) {
-            [$code, $out] = self::run(['bash', 'build/bump-version.sh', $in, $today]);
-            T::eq(0, $code, "bump accepted '$in'");
-            T::eq($want, trim($out), "'$in' built on $today becomes '$want'");
-            T::ok(strcmp($want, $in) > 0, "'$want' sorts after '$in' as Unraid compares them");
-        }
-        [$code, , $err] = self::run(['bash', 'build/bump-version.sh', '2026.11.12z', '2026.11.12']);
-        T::eq(2, $code, 'there is no build letter after z');
-        T::ok(str_contains($err, '--version'), 'and it says how to pin one');
-        foreach (['2026.11.01-v1', '2026.11.01ab', '2026.11.12.9', 'bad', ''] as $bad) {
-            [$code, $out, $err] = self::run(['bash', 'build/bump-version.sh', $bad, '2026.11.12']);
-            T::eq(2, $code, "bump rejects '$bad'");
-            T::ok(str_contains($err . $out, 'YYYY.MM.DD'),
-                "and says which shapes it accepts ('$bad')");
-        }
-        /* the build day is validated too, so a bad clock cannot mint a version */
-        [$code, , $err] = self::run(['bash', 'build/bump-version.sh', '2026.11.12', '12.11.2026']);
-        T::eq(2, $code, 'a malformed build date is refused');
-        T::ok(str_contains($err, 'build date'), 'and says which value is wrong');
-        // A hyphen would make upgradepkg read the package as '3u-2026.11.01'
-        // version 'v1' and install a SECOND package beside the real one.
-        [, $out2] = self::run(['bash', 'build/bump-version.sh', '2026.11.01-v1', '2026.11.12']);
-        T::ok(!str_contains($out2, '2026.11.01-v1.'), 'the hyphen form never reaches a filename');
-    }
-
     /** Releasing and deploying are separate: a deploy never edits the version. */
     public static function testDeployKeepsTheVersion(): void {
         $text = (string)file_get_contents(self::root() . '/tools/install.sh');
@@ -407,61 +369,119 @@ final class DeployWorkflowTest {
     }
 
     /**
-     * build/prepare-release.sh in a scratch repository: a tagged release, then
-     * commits, then a prepared release and a same-day second one.
+     * A scratch repository holding the files build/bump-version.sh edits, with
+     * $version tagged as released and one commit after it.
      */
-    public static function testPrepareReleaseStampsTheVersionAndNotes(): void {
-        $dir = sys_get_temp_dir() . '/3u-release-' . getmypid();
+    private static function releaseRepo(string $version): string {
+        $dir = sys_get_temp_dir() . '/3u-release-' . getmypid() . '-' . bin2hex(random_bytes(4));
         @mkdir("$dir/build", 0777, true);
         @mkdir("$dir/source/include", 0777, true);
-        foreach (['3u.plg', 'source/include/helpers.php', 'build/prepare-release.sh', 'build/bump-version.sh'] as $f) {
+        foreach (['3u.plg', 'source/include/helpers.php', 'build/bump-version.sh'] as $f) {
             copy(self::root() . "/$f", "$dir/$f");
         }
         $plg = (string)file_get_contents("$dir/3u.plg");
-        preg_match('/^<!ENTITY version "([^"]*)">/m', $plg, $m);
-        $cur = $m[1];
-        $git = function (string ...$args) use ($dir): array {
-            return self::run(array_merge(['git', '-C', $dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com'], $args));
-        };
-        $script = ['bash', "$dir/build/prepare-release.sh"];
-        $git('init', '-q');
-        $git('add', '-A');
-        $git('commit', '-qm', 'Base');
-        $git('tag', $cur);
+        file_put_contents("$dir/3u.plg",
+            (string)preg_replace('/^<!ENTITY version "[^"]*">/m', "<!ENTITY version \"$version\">", $plg));
+        self::git($dir, 'init', '-q');
+        self::git($dir, 'add', '-A');
+        self::git($dir, 'commit', '-qm', 'Base');
+        self::git($dir, 'tag', $version);
+        self::git($dir, 'commit', '-q', '--allow-empty', '-m', 'Fix A & B <fast>');
+        return $dir;
+    }
 
-        [$code, , $err] = self::run($script);
-        T::eq(2, $code, 'nothing committed since the release is refused');
-        T::ok(str_contains($err, 'nothing is committed'), 'and says so');
+    private static function git(string $dir, string ...$args): array {
+        return self::run(array_merge(['git', '-C', $dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com'], $args));
+    }
 
-        $git('commit', '-q', '--allow-empty', '-m', 'Fix A & B <fast>');
-        $git('commit', '-q', '--allow-empty', '-m', 'Add C');
-        [$code, $out] = self::run(array_merge($script, ['--dry-run']));
+    /** @return array{0:int,1:string,2:string} */
+    private static function bump(string $dir, array $args = [], string $day = '2026.11.12'): array {
+        return self::run(array_merge(['bash', "$dir/build/bump-version.sh"], $args), ['THREEU_RELEASE_DATE' => $day]);
+    }
+
+    /**
+     * The version is CalVer of the release day; a later release that day takes
+     * the next letter. Unraid compares plugin versions as strings, so every
+     * next version must also sort after the one before it by strcmp.
+     */
+    public static function testTheVersionCounterAdvancesAndKeepsThePackageName(): void {
+        $cases = [
+            ['2026.11.04b', '2026.11.12'],     // a new day drops the old letter
+            ['2026.11.12', '2026.11.12a'],     // same day, second release
+            ['2026.11.12a', '2026.11.12b'],
+            ['2026.11.12y', '2026.11.12z'],
+        ];
+        foreach ($cases as [$in, $want]) {
+            $dir = self::releaseRepo($in);
+            [$code, $out, $err] = self::bump($dir, ['--dry-run']);
+            T::eq(0, $code, "bump accepted '$in': $err");
+            T::ok(str_contains($out, "would bump $in -> $want;"), "'$in' released on 2026.11.12 becomes '$want'");
+            T::ok(strcmp($want, $in) > 0, "'$want' sorts after '$in' as Unraid compares them");
+            self::run(['rm', '-rf', $dir]);
+        }
+        $dir = self::releaseRepo('2026.11.12z');
+        [$code, , $err] = self::bump($dir, ['--dry-run']);
+        T::eq(2, $code, 'there is no letter after z');
+        T::ok(str_contains($err, '--version'), 'and it says how to pin one');
+        self::run(['rm', '-rf', $dir]);
+        // A hyphen would make upgradepkg read the package as '3u-2026.11.01'
+        // version 'v1' and install a SECOND package beside the real one.
+        foreach (['2026.11.01-v1', '2026.11.01ab', '2026.11.12.9', 'bad'] as $bad) {
+            $dir = self::releaseRepo($bad);
+            [$code, , $err] = self::bump($dir, ['--dry-run']);
+            T::eq(2, $code, "bump rejects '$bad'");
+            T::ok(str_contains($err, 'YYYY.MM.DD'), "and says which shapes it accepts ('$bad')");
+            self::run(['rm', '-rf', $dir]);
+            $dir = self::releaseRepo('2026.11.01');
+            [$code] = self::bump($dir, ['--version', $bad]);
+            T::eq(2, $code, "a pinned '$bad' is rejected too");
+            self::run(['rm', '-rf', $dir]);
+        }
+        /* the release date is validated too, so a bad clock cannot mint a version */
+        $dir = self::releaseRepo('2026.11.12');
+        [$code, , $err] = self::bump($dir, ['--dry-run'], '12.11.2026');
+        T::eq(2, $code, 'a malformed release date is refused');
+        T::ok(str_contains($err, 'release date'), 'and says which value is wrong');
+        self::run(['rm', '-rf', $dir]);
+    }
+
+    /** A bump writes the version to both files and the commits to CHANGES. */
+    public static function testBumpVersionStampsTheVersionAndNotes(): void {
+        $dir = self::releaseRepo('2026.11.30');
+        $plg = (string)file_get_contents("$dir/3u.plg");
+        self::git($dir, 'commit', '-q', '--allow-empty', '-m', 'Add C');
+        [$code] = self::bump($dir, ['--dry-run'], '2026.12.01');
         T::eq(0, $code, 'the dry run succeeds');
         T::eq($plg, (string)file_get_contents("$dir/3u.plg"), 'and changes nothing');
 
-        [$code, , $err] = self::run(array_merge($script, ['--version', '2000.01.01']));
+        [$code] = self::bump($dir, ['--version', '2000.01.01']);
         T::eq(2, $code, 'a pinned version that sorts before the current one is refused');
 
-        [$code, $out, $err] = self::run(array_merge($script, ['--version', '2099.01.02']));
+        [$code, $out, $err] = self::bump($dir, ['--version', '2099.01.02']);
         T::eq(0, $code, 'a release is prepared: ' . $out . $err);
         $after = (string)file_get_contents("$dir/3u.plg");
         T::ok(str_contains($after, '<!ENTITY version "2099.01.02">'), 'the plg carries the new version');
         T::ok(str_contains((string)file_get_contents("$dir/source/include/helpers.php"),
             "define('THREEU_VERSION', '2099.01.02')"), 'and so does helpers.php');
-        T::ok(str_contains($after, "<CHANGES>\n###2099.01.02\n- Add C\n- Fix A &amp; B &lt;fast&gt;\n###$cur"),
+        T::ok(str_contains($after, "<CHANGES>\n###2099.01.02\n- Add C\n- Fix A &amp; B &lt;fast&gt;\n###"),
             'the CHANGES section lists the commits, XML-escaped, above the last release');
         $xml = @simplexml_load_string($after);
         T::ok($xml !== false && str_contains((string)$xml->CHANGES, '- Fix A & B <fast>'),
             'the plg still parses, and the notes read back unescaped');
 
-        [$code, , $err] = self::run($script);
+        [$code] = self::bump($dir);
         T::eq(2, $code, 'an untagged version is already prepared, so a second run is refused');
 
-        $git('commit', '-qam', 'Release 2099.01.02');
-        $git('tag', '2099.01.02');
-        $git('commit', '-q', '--allow-empty', '-m', 'Fix D');
-        [$code] = self::run(array_merge($script, ['--version', '2099.01.02a']));
+        self::git($dir, 'commit', '-qam', 'Release 2099.01.02');
+        self::git($dir, 'tag', '2099.01.02');
+        [$code, , $err] = self::bump($dir, [], '2099.01.02');
+        T::eq(2, $code, 'nothing committed since the release is refused');
+        T::ok(str_contains($err, 'nothing is committed'), 'and says so');
+
+        self::git($dir, 'commit', '-q', '--allow-empty', '-m', 'Fix D');
+        [$code, $out] = self::bump($dir, [], '2099.01.02');
         T::eq(0, $code, 'a second release the same day is prepared');
+        T::ok(str_contains($out, '2099.01.02 -> 2099.01.02a'), 'with the next letter');
         $after = (string)file_get_contents("$dir/3u.plg");
         T::ok(str_contains($after, "###2099.01.02\n- Fix D\n- Add C"), 'and joins that day\'s section');
         T::eq(1, substr_count($after, '###2099.01.02'), 'with one heading per day');

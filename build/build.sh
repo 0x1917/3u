@@ -7,7 +7,7 @@
 #
 # Env/args:
 #   THREEU_VERSION   version stamp (default: the 3u.plg <!ENTITY version> value,
-#                    the same source CI derives it from; `make prepare-release` sets it)
+#                    the same source CI derives it from; `make bump-version` sets it)
 #   THREEU_DEV=1     warn instead of fail on missing frontend payload files
 #                   (by default every payload file is required)
 set -euo pipefail
@@ -24,7 +24,7 @@ PAYLOAD_REL="usr/local/emhttp/plugins/3u"
 # Default version: the template's own version entity, parsed exactly like the
 # CI workflow derives it. A bare `make build` then stamps the released version,
 # which always has a CHANGES section — "today" only does on release day.
-# Setting the version is build/prepare-release.sh's job (make prepare-release).
+# Setting the version is build/bump-version.sh's job (make bump-version).
 VERSION="${THREEU_VERSION:-$(sed -n 's/^<!ENTITY version "\([^"]*\)">.*/\1/p' 3u.plg | head -1)}"
 [ -n "$VERSION" ] || { echo 'FATAL: cannot derive THREEU_VERSION — no <!ENTITY version "..."> line in 3u.plg' >&2; exit 1; }
 DEV="${THREEU_DEV:-0}"

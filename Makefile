@@ -13,7 +13,7 @@ SHELL := /bin/bash
 PHP ?= tools/php
 ARGS ?=
 
-.PHONY: help all php test test-js lint build prepare-release deploy deploy-payload deploy-preview clean
+.PHONY: help all php test test-js lint build bump-version deploy deploy-payload deploy-preview clean
 
 help: ## list the targets
 	@grep -hE '^[a-zA-Z][a-zA-Z-]*:.*## ' $(MAKEFILE_LIST) \
@@ -39,8 +39,8 @@ lint: php ## run lint and the static checks
 build: php ## package into dist/ (version: the 3u.plg entity)
 	bash build/build.sh
 
-prepare-release: ## stamp the next version and add a CHANGES entry; push to master to publish
-	bash build/prepare-release.sh $(ARGS)
+bump-version: ## stamp the next version and add a CHANGES entry; push to master to publish
+	bash build/bump-version.sh $(ARGS)
 
 deploy: php ## build, upload, and install the plugin on the test server
 	bash tools/install.sh $(ARGS)

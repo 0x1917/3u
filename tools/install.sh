@@ -122,7 +122,7 @@ if grep -Eiq 'not installed|install failed|invalid' "$TMP/install"; then
 fi
 deploy_say "ok — the plugin manager reported no error"
 
-# A deploy keeps the 3u.plg version (build/prepare-release.sh changes it), so
+# A deploy keeps the 3u.plg version (make bump-version changes it), so
 # the installer usually skips the package as already installed, and `forced`
 # does not help there: it re-runs the plg, not the txz. Reinstall it directly.
 if grep -q 'Skipping package' "$TMP/install"; then
