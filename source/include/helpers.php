@@ -6,7 +6,7 @@
  */
 
 // env overrides let the off-box tests drive the real runner against a scratch tree
-if (!defined('THREEU_VERSION'))       define('THREEU_VERSION', '2026.11.30');
+if (!defined('THREEU_VERSION'))       define('THREEU_VERSION', '2026.12.01');
 if (!defined('THREEU_PLUGIN_DIR'))    define('THREEU_PLUGIN_DIR', getenv('THREEU_PLUGIN_DIR') ?: '/usr/local/emhttp/plugins/3u');
 if (!defined('THREEU_STATE_DIR'))     define('THREEU_STATE_DIR', getenv('THREEU_STATE_DIR') ?: '/usr/local/emhttp/state/plugins/3u');
 if (!defined('THREEU_FLASH_DIR'))     define('THREEU_FLASH_DIR', getenv('THREEU_FLASH_DIR') ?: '/boot/config/plugins/3u');
