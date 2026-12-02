@@ -223,8 +223,9 @@ final class Registry {
         if ($r === null) return ['version' => null, 'created' => null, 'revision' => null, 'label' => null];
         [$repo, $tag, $host, $base] = $r;
 
-        // 1. a version-shaped tag (shape, not parse(): `0.60.471.0` counts)
-        $version = Version::shaped($tag) ? $tag : null;
+        /* 1. a version-shaped tag (shape, not parse(): `0.60.471.0` counts); a release
+           line (`17`) names no release, so the tag sharing the digest names it */
+        $version = Version::shaped($tag) && !Version::lineTag($tag) ? $tag : null;
 
         $cfg = $localConfig ?? $this->configFor($host, $base, $repo, $remoteDigest ?? $tag);
         $created = $cfg['created'] ?? null;

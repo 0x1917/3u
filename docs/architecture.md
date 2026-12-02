@@ -210,7 +210,8 @@ release list: `api.github.com`, or Codeberg's Forgejo API
 **Upstream version** comes from the registry, never GitHub, for the row's own
 tag:
 
-1. The tag, if it is version-shaped.
+1. The tag, if it is version-shaped and names a release. A release line (`17`,
+   `17.0`) names none, so it falls through to the next step.
 2. A version tag pointing at the same digest. When several do, the clearest
    version wins (semver, CalVer, dotted number); floating lines like `6` and
    build stamps like `sha-6f5d2f60a01a` are skipped.
@@ -231,7 +232,9 @@ keeps its version after upstream tags move on.
 - The cell is never blank while a digest exists.
 
 **Pinned** means the running image's tag names a version. A channel word
-(`latest`, `stable`) makes it rolling.
+(`latest`, `stable`) makes it rolling, and so does a release line (`17`,
+`17.0`), which moves to each new release in it: such a row shows the exact
+release each digest carries (`17.0.2`).
 
 **Release age** for a container is the image's build date. For a plugin it's
 the publish date of the GitHub release for that version, when the `pluginURL`

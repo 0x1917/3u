@@ -300,13 +300,24 @@ final class Version {
         . '|nightly|beta|alpha|release|current|rolling|lts|canary|testing|next|cuda|core';
 
     /**
-     * Version text makes a tag pinned (`0.60.471.0`, `v1.0.0-dev`, `8-alpine`);
-     * otherwise a rolling word makes it mutable (`latest`, `stable-tensorrt`).
-     * An empty tag is Unraid's implicit `latest`.
+     * A release line, not a release: a bare major or major.minor (`17`, `v17`,
+     * `17.0`) that moves to each new release in it. A suffix (`8-alpine`) or a
+     * third field (`17.0.2`) names one build.
+     */
+    public static function lineTag(?string $tag): bool {
+        return preg_match('/^v?\d+(?:\.\d+)?$/i', trim((string)$tag)) === 1;
+    }
+
+    /**
+     * Version text makes a tag pinned (`0.60.471.0`, `v1.0.0-dev`, `8-alpine`),
+     * except a release line (`17`), which moves like `latest`; otherwise a
+     * rolling word makes it mutable (`latest`, `stable-tensorrt`). An empty tag
+     * is Unraid's implicit `latest`.
      */
     public static function mutableTag(?string $tag): bool {
         $t = strtolower(trim((string)$tag));
         if ($t === '') return true;
+        if (self::lineTag($t)) return true;
         if (self::parse($t)['scheme'] !== self::UNKNOWN) return false;
         if (preg_match('/\d+(?:\.\d+)+|\d{4}-\d{2}-\d{2}/', $t)) return false;
         return preg_match('/(?:^|[^a-z0-9])(' . self::ROLLING_WORDS . ')(?:[^a-z0-9]|$)/', $t) === 1;

@@ -343,6 +343,34 @@ final class RegistryTest {
         threeu_rrmdir($dir);
     }
 
+    /**
+     * A release-line tag (`:17`) is no version: the row is named by the exact
+     * release sharing its digest, which also finds the right release notes.
+     */
+    public static function testALineTagIsNamedByTheReleaseSharingItsDigest(): void {
+        $dir = threeu_tmpdir('regline');
+        $fetch = function (string $url) {
+            if (str_contains($url, 'hub.docker.com/v2/repositories/acme/app/tags'))
+                return self::ok(['results' => [
+                    ['name' => '17', 'digest' => 'sha256:new'],
+                    ['name' => '17.0', 'digest' => 'sha256:new'],
+                    ['name' => '17.0.2', 'digest' => 'sha256:new'],
+                    ['name' => '17.0.1', 'digest' => 'sha256:old'],
+                ]]);
+            if (str_contains($url, 'auth.docker.io/token')) return self::ok(['token' => 'tok']);
+            return false;
+        };
+        $reg = self::reg($dir, $fetch);
+        $local = ['version' => null, 'created' => null, 'title' => null, 'refName' => null, 'revision' => null];
+        T::eq('17.0.2', $reg->upstreamFor('acme/app:17', 'sha256:new', false, $local)['version'],
+            'the upstream cell names 17.0.2, not the line 17');
+        T::eq('17.0.1', $reg->versionForDigest('acme/app:17', 'sha256:old'),
+            'and an older build on the same line keeps its own release');
+        T::eq('17.0.2', $reg->upstreamFor('acme/app:17.0.2', 'sha256:new', false, $local)['version'],
+            'an exact tag still names itself');
+        threeu_rrmdir($dir);
+    }
+
     public static function testVersionForDigestFillsTheCurrentCell(): void {
         $dir = threeu_tmpdir('regcur');
         /* A latest pull with no label — the registry's tag list

@@ -33,7 +33,8 @@ log.
   except ignored ones, Compose containers included. Pick `All` to see
   everything.
 - **`pinned` pill:** the container is on a fixed tag, so it only updates when
-  that tag's image is rebuilt.
+  that tag's image is rebuilt. A release line such as `:17` or `:17.0` isn't
+  pinned: it moves to each new 17.x release, and the row names the exact one.
 
 The `updated` flag in Unraid's `docker.json` means "up to date", not "update
 available". 3U compares registry digests.

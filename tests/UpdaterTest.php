@@ -94,6 +94,13 @@ final class UpdaterTest {
             && !Version::mutableTag('v1.0.0-dev') && !Version::mutableTag('2-lts')
             && !Version::mutableTag('8-alpine') && !Version::mutableTag('12.4-cuda'),
             'a version-shaped tag is pinned, whatever channel word it carries');
+        /* a release line moves to each release in it, like a channel */
+        T::ok(Version::mutableTag('17') && Version::mutableTag('v17') && Version::mutableTag('17.0')
+            && Version::mutableTag('11.4'),
+            'a bare major or major.minor tag is a rolling release line');
+        T::ok(!Version::lineTag('17.0.2') && !Version::lineTag('8-alpine') && !Version::lineTag('pg16')
+            && !Version::lineTag('latest') && !Version::lineTag(''),
+            'a third field, a suffix, or a word names something other than a line');
         T::ok(!Version::mutableTag('pg16') && !Version::mutableTag('alpine')
             && !Version::mutableTag('management'),
             'a tag with neither version text nor a channel word is fixed');
