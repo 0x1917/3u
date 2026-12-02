@@ -396,7 +396,9 @@ final class DeployWorkflowTest {
 
     /** @return array{0:int,1:string,2:string} */
     private static function bump(string $dir, array $args = [], string $day = '2026.11.12'): array {
-        return self::run(array_merge(['bash', "$dir/build/bump-version.sh"], $args), ['THREEU_RELEASE_DATE' => $day]);
+        return self::run(array_merge(['bash', "$dir/build/bump-version.sh"], $args), ['THREEU_RELEASE_DATE' => $day,
+            'GIT_AUTHOR_NAME' => 't', 'GIT_AUTHOR_EMAIL' => 't@example.com',
+            'GIT_COMMITTER_NAME' => 't', 'GIT_COMMITTER_EMAIL' => 't@example.com']);
     }
 
     /**
