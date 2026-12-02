@@ -56,6 +56,7 @@ function deepClone(v) {
 
 function mergeInto(t, s) {
   Object.keys(s).forEach((k) => {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') { return; }
     const v = s[k];
     if (v && typeof v === 'object' && !Array.isArray(v) && t[k] && typeof t[k] === 'object' && !Array.isArray(t[k])) {
       mergeInto(t[k], v);
@@ -421,7 +422,8 @@ ok(tokenRow !== '', 'the API token row renders its key cell');
 const tokenHint = (tokenRow.match(/<span class="thu-hint">[\s\S]*?<\/span>/) || [])[0] || '';
 ok(ghDoc !== '' && tokenHint.indexOf(ghDoc) !== -1,
   'the rate-limit hyperlink is inside the API token subtext');
-const visibleText = html.replace(/<[^>]*>/g, '');
+let visibleText = html, prevText;
+do { prevText = visibleText; visibleText = visibleText.replace(/<[^>]*>/g, ''); } while (visibleText !== prevText);
 ok(visibleText.indexOf('https://') === -1 && visibleText.indexOf('docs.github.com') === -1,
   'no raw URL is left in the rendered settings text');
 

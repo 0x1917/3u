@@ -213,8 +213,13 @@
     return cur;
   }
 
+  /* a data-path comes from the page's markup; a key that reaches an object's
+     prototype is never a setting */
   function setPath(obj, path, value) {
-    var parts = path.split('.');
+    var parts = String(path).split('.');
+    for (var j = 0; j < parts.length; j++) {
+      if (parts[j] === '__proto__' || parts[j] === 'constructor' || parts[j] === 'prototype') { return; }
+    }
     var cur = obj;
     for (var i = 0; i < parts.length - 1; i++) {
       if (typeof cur[parts[i]] !== 'object' || cur[parts[i]] === null) { cur[parts[i]] = {}; }

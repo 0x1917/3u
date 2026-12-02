@@ -49,9 +49,15 @@
   }
 
   /* a terminated HTML comment is not content; an unterminated "<!--" is left,
-     so one stray opener cannot hide the notes */
+     so one stray opener cannot hide the notes. The strip repeats until nothing
+     changes, so removing one comment cannot join two halves into another. */
   function stripComments(s) {
-    return String(s == null ? '' : s).replace(/<!--[\s\S]*?-->/g, '');
+    var out = String(s == null ? '' : s), prev;
+    do {
+      prev = out;
+      out = out.replace(/<!--[\s\S]*?-->/g, '');
+    } while (out !== prev);
+    return out;
   }
 
   /* the emoji some <Changes> bodies put around a version header; a heading of

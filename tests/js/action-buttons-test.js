@@ -232,7 +232,11 @@ function eq(exp, got, msg) {
 function ok(cond, msg) { eq(true, !!cond, msg); }
 
 /* the text an action cell shows a user: its markup with every tag removed */
-function cellText(cell) { return cell.replace(/<[^>]*>/g, '').trim(); }
+function cellText(cell) {
+  let s = cell, prev;
+  do { prev = s; s = s.replace(/<[^>]*>/g, ''); } while (s !== prev);
+  return s.trim();
+}
 function rowFor(html, name) {
   return html.split('<tr>').find((r) => r.indexOf('>' + name + '<') >= 0 || r.indexOf(name) >= 0) || '';
 }

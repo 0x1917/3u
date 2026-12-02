@@ -40,12 +40,20 @@
      addLog payload is HTML for the docker manager's dialog: reduce it to the
      lines a person reads. */
   function dockerLogText(payload) {
-    var s = String(payload == null ? '' : payload);
-    s = s.replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
+    var s = String(payload == null ? '' : payload), prev;
+    /* each strip repeats until nothing changes, so a removal cannot splice a
+       new tag together out of the text around it */
+    do {
+      prev = s;
+      s = s.replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
+    } while (s !== prev);
     /* a block boundary is where the dialog would break the line */
     s = s.replace(/<br\s*\/?>/gi, '\n');
     s = s.replace(/<\/(p|div|fieldset|legend|li|tr|h[1-6]|pre)\s*>/gi, '\n');
-    s = s.replace(/<[^>]*>/g, '');
+    do {
+      prev = s;
+      s = s.replace(/<[^>]*>/g, '');
+    } while (s !== prev);
     s = decodeEntities(s);
     var lines = s.split('\n'), out = [];
     for (var i = 0; i < lines.length; i++) {
