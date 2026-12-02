@@ -109,7 +109,7 @@ final class Config {
         $cron = is_string($cronRaw) ? $cronRaw : '';
         if (!Cron::validateExpr($cron)) $e['schedule.cron'] = 'invalid expression';
 
-        foreach (['plugins', 'containers'] as $f) {
+        foreach (['plugins', 'containers', 'skipMajor'] as $f) {
             if (isset($s['autoUpdate'][$f]) && !is_bool($s['autoUpdate'][$f]))
                 $e["autoUpdate.$f"] = 'must be boolean';
         }

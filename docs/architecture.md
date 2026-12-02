@@ -243,12 +243,12 @@ flagged      = available AND not ignored
 autoEligible = flagged AND actionable AND no hold AND auto-update on
 ```
 
-| Flag         | Meaning                                                                                                                                     |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `available`  | Upstream differs from installed                                                                                                             |
-| `ignored`    | On its scope's ignore list (everything else is tracked)                                                                                     |
-| `heldReason` | `age`: younger than the minimum release age. Only the automatic phase waits; the update is still flagged, notified, and manually applicable |
-| `actionable` | 3U can apply it: every plugin, and containers with a dockerMan template                                                                     |
+| Flag         | Meaning                                                                                                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `available`  | Upstream differs from installed                                                                                                                                                                              |
+| `ignored`    | On its scope's ignore list (everything else is tracked)                                                                                                                                                      |
+| `heldReason` | `age`: younger than the minimum release age; `major`: a semver major bump while `autoUpdate.skipMajor` is on. Only the automatic phase waits; the update is still flagged, notified, and manually applicable |
+| `actionable` | 3U can apply it: every plugin, and containers with a dockerMan template                                                                                                                                      |
 
 ## Update execution
 

@@ -19,6 +19,7 @@ default, an object merges into it.
 | `schedule.cron`            | string  | `0 3 * * *` | The cron line; used when the preset is `custom`                 |
 | `autoUpdate.plugins`       | boolean | `true`      | Auto-update plugins after a scheduled check                     |
 | `autoUpdate.containers`    | boolean | `true`      | Auto-update containers after a scheduled check                  |
+| `autoUpdate.skipMajor`     | boolean | `false`     | Never auto-update to a new semver major version                 |
 | `notify.enabled`           | boolean | `false`     | Send notifications (all kinds)                                  |
 | `notify.bitmask`           | integer | `5`         | Delivery: 1 browser, 2 email, 4 agents                          |
 | `releaseAge.pluginMinDays` | integer | `0`         | Minimum plugin release age before auto-update; `0` turns it off |
@@ -86,6 +87,20 @@ still listed, notified, and can be applied by hand; its row shows `pending`.
 Plugins and images have separate limits. The age is the release's publish date:
 the date in a plugin's CalVer version, or a container image's build date. An
 update with no known date is never held.
+
+## Major versions
+
+With `autoUpdate.skipMajor` on (**Skip major versions** in Settings), the
+automatic phase leaves a new major version for you: `1.9.4` to `2.0.0` waits,
+`1.9.4` to `1.10.0` doesn't. Like the release age, it holds **automatic**
+updates only: the update is still listed, notified, and can be applied by hand.
+Every major version update shows the teal `major` pill, held or not, whatever
+its age; only `pending` depends on the release age, and a young major release
+shows both.
+
+Only dotted semantic versions count (`v3.1.0` to `v4.0.0` included). CalVer,
+bare build numbers such as `4521`, and rows whose installed version is unnamed
+are never held.
 
 ## GitHub token
 

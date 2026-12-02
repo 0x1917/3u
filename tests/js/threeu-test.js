@@ -89,6 +89,7 @@ ok(src.indexOf("meta.push('fetched just now')") >= 0,
 const rows = [
   { id: 'upd',  available: true,  error: null },
   { id: 'held', available: true,  error: null, heldReason: 'age' },
+  { id: 'heldmaj', available: true,  error: null, heldReason: 'major' },
   { id: 'err',  available: false, error: 'digest-unknown' },
   { id: 'uncovered', available: false, error: null, note: 'digest-plane-uncovered' },
   { id: 'ok',   available: false, error: null },
@@ -101,7 +102,7 @@ const rows = [
   { id: 'comp', available: false, error: null, manager: 'composeman' }
 ];
 const ids = (a) => a.map((r) => r.id);
-eq('upd,held', ids(ThreeU.rowsForView(rows, 'updates')).join(','),
+eq('upd,held,heldmaj', ids(ThreeU.rowsForView(rows, 'updates')).join(','),
   'default view lists valid updates only (held updates included, errors/uncovered/ignored/up-to-date excluded)');
 eq('err,errign', ids(ThreeU.rowsForView(rows, 'errors')).join(','),
   'errors view lists every error row, an ignored one included');
@@ -109,7 +110,7 @@ eq('ign,ignok,errign', ids(ThreeU.rowsForView(rows, 'ignored')).join(','),
   'ignored view lists the ignored rows (with or without an update)');
 eq('comp', ids(ThreeU.rowsForView(rows, 'ineligible')).join(','),
   'ineligible view lists the compose-managed rows (manager composeman)');
-eq('upd,held,err,uncovered,ok,ign,ignok,errign,comp', ids(ThreeU.rowsForView(rows, 'all')).join(','),
+eq('upd,held,heldmaj,err,uncovered,ok,ign,ignok,errign,comp', ids(ThreeU.rowsForView(rows, 'all')).join(','),
   'all view lists every detected row, ignored ones included');
 eq(ids(rows).join(','), ids(ThreeU.rowsForView(rows, 'bogus')).join(','),
   'unknown view falls back to all');

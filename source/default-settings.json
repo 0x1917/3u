@@ -3,7 +3,7 @@
   "plugins":    { "ignored": [] },
   "containers": { "ignored": [] },
   "schedule":   { "preset": "daily", "cron": "0 3 * * *" },
-  "autoUpdate": { "plugins": true, "containers": true },
+  "autoUpdate": { "plugins": true, "containers": true, "skipMajor": false },
   "notify": {
     "enabled": false,
     "bitmask": 5

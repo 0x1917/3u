@@ -23,6 +23,9 @@ log.
 
 ## No updates are found
 
+- **`major` pill, not updated automatically:** **Skip major versions** is on
+  and this is a new major version. Update it by hand, or turn the setting off.
+  A young major release shows `pending` beside `major`.
 - **`pending` pill:** the release is younger than the minimum release age.
   Lower `releaseAge.pluginMinDays` or `releaseAge.imageMinDays`, or wait.
 - **`ignored` pill:** the item is on the ignore list. Un-ignore it from its row.
@@ -75,6 +78,7 @@ beside the status, not in place of it.
 | ------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------- |
 | `update available` | green  | A newer version is ready                                                                                               |
 | `pending`          | orange | Younger than the minimum release age; only automatic updates wait                                                      |
+| `major`            | teal   | A new semver major version; with **Skip major versions** on, only automatic updates wait                               |
 | `ineligible`       | yellow | Compose owns the container                                                                                             |
 | `pinned`           | blue   | Fixed tag; Upstream shows the tag                                                                                      |
 | `error`            | red    | See *A row shows an error*                                                                                             |

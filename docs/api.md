@@ -62,27 +62,28 @@ container: id, name, image, tag, registry, running, manager, hasTemplate, webui,
            autoEligible, warning, changelog, error, rateLimited
 ```
 
-| Field                         | Meaning                                                                                                                                            |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                          | Plugin: its own name (the `.plg` file and its `plugins/` directory)                                                                                |
-| `name`                        | Plugin: the first heading of its `README.md`, else the manifest name in words (`appdata.backup` → `Appdata Backup`)                                |
-| `author`                      | Plugin: the manifest's `author`, or null                                                                                                           |
-| `upstreamVersion`             | See *Versions* below                                                                                                                               |
-| `available`                   | Upstream is newer                                                                                                                                  |
-| `flagged`                     | The update is on offer: `available` and not `ignored`                                                                                              |
-| `ignored`                     | On its scope's ignore list. The row keeps `available` and its versions                                                                             |
-| `heldReason`                  | `age`: the automatic phase waits for the minimum release age. Does not clear `flagged`                                                             |
-| `autoEligible`                | The automatic phase would apply this update                                                                                                        |
-| `actionable`                  | The row has an update path                                                                                                                         |
-| `ageDays`, `ageHours`         | Age of the upstream release; with no publish date, how long 3U has seen the update. Null when undated and nothing is pending                       |
-| `icon`                        | Ready to render. Plugin: `/plugins/<name>/images/<file>` (else `/plugins/<name>/<file>`), a glyph name, or null. Container: the `docker.json` path |
-| `repoUrl`                     | Plugin: the GitHub repository of its `pluginURL`. Container: the image's `org.opencontainers.image.source`, else the template's `<Project>`        |
-| `launchUrl`                   | Plugin: the manifest's `launch` as a rooted path, or null                                                                                          |
-| `registryLink`                | Container: see *Registry links* below                                                                                                              |
-| `localDigest`, `remoteDigest` | The digest's last six hex digits; the `*Full` fields hold the whole hash                                                                           |
-| `rateLimited`                 | Container: the registry answered 429 during the check, so the version may be stale (a `warning` pill)                                              |
-| `changelog.empty`             | Nothing to show, by cause: `notfound` or `noreleases`                                                                                              |
-| `error`, `warning`            | See *Row codes* below                                                                                                                              |
+| Field                         | Meaning                                                                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                          | Plugin: its own name (the `.plg` file and its `plugins/` directory)                                                                                     |
+| `name`                        | Plugin: the first heading of its `README.md`, else the manifest name in words (`appdata.backup` → `Appdata Backup`)                                     |
+| `author`                      | Plugin: the manifest's `author`, or null                                                                                                                |
+| `upstreamVersion`             | See *Versions* below                                                                                                                                    |
+| `available`                   | Upstream is newer                                                                                                                                       |
+| `flagged`                     | The update is on offer: `available` and not `ignored`                                                                                                   |
+| `ignored`                     | On its scope's ignore list. The row keeps `available` and its versions                                                                                  |
+| `majorBump`                   | The update is a new semver major version (shown as the `major` pill, held or not)                                                                       |
+| `heldReason`                  | `age`: the automatic phase waits for the minimum release age; `major`: a semver major bump while `autoUpdate.skipMajor` is on. Does not clear `flagged` |
+| `autoEligible`                | The automatic phase would apply this update                                                                                                             |
+| `actionable`                  | The row has an update path                                                                                                                              |
+| `ageDays`, `ageHours`         | Age of the upstream release; with no publish date, how long 3U has seen the update. Null when undated and nothing is pending                            |
+| `icon`                        | Ready to render. Plugin: `/plugins/<name>/images/<file>` (else `/plugins/<name>/<file>`), a glyph name, or null. Container: the `docker.json` path      |
+| `repoUrl`                     | Plugin: the GitHub repository of its `pluginURL`. Container: the image's `org.opencontainers.image.source`, else the template's `<Project>`             |
+| `launchUrl`                   | Plugin: the manifest's `launch` as a rooted path, or null                                                                                               |
+| `registryLink`                | Container: see *Registry links* below                                                                                                                   |
+| `localDigest`, `remoteDigest` | The digest's last six hex digits; the `*Full` fields hold the whole hash                                                                                |
+| `rateLimited`                 | Container: the registry answered 429 during the check, so the version may be stale (a `warning` pill)                                                   |
+| `changelog.empty`             | Nothing to show, by cause: `notfound` or `noreleases`                                                                                                   |
+| `error`, `warning`            | See *Row codes* below                                                                                                                                   |
 
 **Versions.** `upstreamVersion` is upstream's version, verbatim. For a plugin
 it comes from the staged upstream manifest. For a container it is the

@@ -136,6 +136,8 @@ final class Check {
             'id' => $id,
             'available' => (bool)($row['available'] ?? false),
             'scheme' => $row['scheme'] ?? null,
+            'installedVersion' => isset($row['installedVersion']) ? (string)$row['installedVersion'] : null,
+            'upstreamVersion' => isset($row['upstreamVersion']) ? (string)$row['upstreamVersion'] : null,
             'releaseTs' => $releaseTs,
             'firstSeenTs' => isset($row['firstSeenTs']) ? (int)$row['firstSeenTs'] : null,
             'actionable' => $type === 'plugin'

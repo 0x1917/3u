@@ -15,6 +15,14 @@
       cls: 'pending', label: 'pending',
       help: 'Auto-update for this application is paused until the release meets your minimum age threshold.'
     },
+    major: {
+      cls: 'major', label: 'major',
+      help: 'A new major version is available. Major versions can change how the application works; read the release notes before updating.'
+    },
+    majorHeld: {
+      cls: 'major', label: 'major',
+      help: 'A new major version. Auto-update skips major versions (Settings > Skip major versions); update it manually when you are ready.'
+    },
     notOffered: {
       cls: 'held', label: 'not offered',
       help: 'An update is available upstream, but 3U is not offering it.'
@@ -70,6 +78,7 @@
   function filterReason(row) {
     /* display only: the age-held pill reads the same on both tabs */
     if (row.heldReason === 'age') { return pill('tooNew'); }
+    if (row.heldReason === 'major') { return pill('majorHeld'); }
     return pill('notOffered');
   }
 
@@ -119,6 +128,9 @@
     var errWhy = row.error ? errorExplain(row) : null;
     /* no template: nothing was checked, so no status, and the pill says why */
     var noTpl = type === 'containers' && row.warning === 'template-missing';
+    /* a new major version always wears the major pill; only pending depends on age */
+    var major = row.available && !errWhy && !noTpl && (row.majorBump || row.heldReason === 'major');
+    var majorShown = false;
     if (errWhy) {
       out += errorPill(errWhy);
     } else if (noTpl) {
@@ -126,6 +138,10 @@
     } else if (row.available && !row.ignored && row.heldReason === 'age') {
       /* an offered update the automatic phase waits on: a wait, never a refusal */
       out += pill('tooNew');
+    } else if (major) {
+      /* the major pill stands in for "update available" */
+      out += pill(!row.ignored && row.heldReason === 'major' ? 'majorHeld' : 'major');
+      majorShown = true;
     } else if (row.available && (row.flagged || row.ignored)) {
       /* ignoring takes an item out of the update list, not out of "upstream is newer" */
       out += pill('update');
@@ -138,6 +154,10 @@
       unknownPill = true;
     } else {
       out += pill('upToDate');
+    }
+    /* beside pending, a young major release still says it is a major version */
+    if (major && !majorShown) {
+      out += ' ' + pill('major');
     }
     /* the ignore pill is additive; an ignored row loses the age pill */
     if (row.ignored) {

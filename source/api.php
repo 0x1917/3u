@@ -97,6 +97,9 @@ case 'get-status':
             'flagged' => $pol['flagged'],
             'ignored' => $pol['ignored'],
             'heldReason' => $pol['heldReason'],
+            // a new semver major version, held or not: the row wears the major pill
+            'majorBump' => (bool)($row['available'] ?? false)
+                && Policy::majorBump($row['installedVersion'] ?? null, $row['upstreamVersion'] ?? null),
             ...threeu_age_fields($pol, $row, $now),
             'actionable' => $pol['actionable'],
             'autoEligible' => $pol['autoEligible'],
@@ -150,6 +153,9 @@ case 'get-status':
             'flagged' => $pol['flagged'],
             'ignored' => $pol['ignored'],
             'heldReason' => $pol['heldReason'],
+            // a new semver major version, held or not: the row wears the major pill
+            'majorBump' => (bool)($row['available'] ?? false)
+                && Policy::majorBump($row['installedVersion'] ?? null, $row['upstreamVersion'] ?? null),
             ...threeu_age_fields($pol, $row, $now),
             'actionable' => $pol['actionable'],
             'autoEligible' => $pol['autoEligible'],

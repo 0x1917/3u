@@ -23,7 +23,7 @@
  */
 final class StatusPillTest {
     /** One colour per status family, in the order the stylesheet lists them. */
-    private const FAMILIES = ['update', 'held', 'pending', 'unknown', 'pinned', 'error', 'ok', 'ignored', 'warning'];
+    private const FAMILIES = ['update', 'held', 'pending', 'unknown', 'pinned', 'error', 'ok', 'ignored', 'warning', 'major'];
 
     private static function source(string $rel): string {
         return (string)file_get_contents(dirname(__DIR__) . '/source/' . $rel);

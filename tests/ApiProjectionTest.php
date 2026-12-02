@@ -81,6 +81,19 @@ final class ApiProjectionTest {
             'get-status lists the other update tools for the page banner');
     }
 
+    /** Every available semver major bump is marked for the major pill, whatever the skip setting says. */
+    public static function testMajorBumpIsProjected(): void {
+        $data = self::project(['plugins' => [
+            'big.plg' => ['name' => 'big', 'installedVersion' => '1.9.4', 'upstreamVersion' => '2.0.0', 'available' => true],
+            'small.plg' => ['name' => 'small', 'installedVersion' => '1.9.4', 'upstreamVersion' => '1.10.0', 'available' => true],
+            'cal.plg' => ['name' => 'cal', 'installedVersion' => '2026.01.01', 'upstreamVersion' => '2027.01.01', 'available' => true],
+        ]]);
+        $p = self::byId($data['plugins'] ?? []);
+        T::eq(true, $p['big.plg']['majorBump'] ?? null, '1.9.4 -> 2.0.0 is a major bump');
+        T::eq(false, $p['small.plg']['majorBump'] ?? null, '1.9.4 -> 1.10.0 is not');
+        T::eq(false, $p['cal.plg']['majorBump'] ?? null, 'CalVer has no major version');
+    }
+
     public static function testPluginDisplayName(): void {
         $data = self::project([
             'plugins' => [

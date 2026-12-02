@@ -7,7 +7,11 @@
  */
 final class Policy {
     /**
-     * @param array $item type, id, available, releaseTs (null = unknown), actionable
+     * @param array $item type, id, available, releaseTs (null = unknown), actionable,
+     *                    installedVersion, upstreamVersion
+     * heldReason: 'age' (younger than the minimum release age) or 'major' (a semver
+     * major bump while autoUpdate.skipMajor is on). Either holds only the automatic
+     * phase: the update is still flagged, notified, and manually applicable.
      * @return array{flagged:bool,ignored:bool,heldReason:?string,
      *               ageDays:?int,actionable:bool,autoEligible:bool}
      */
@@ -21,6 +25,10 @@ final class Policy {
         $ignored = self::ignored($id, $scope);
 
         [$heldReason, $ageDays] = self::releaseAge($item, $settings, $nowTs);
+        // "Skip major versions": a semver major bump waits for a manual update
+        if ($heldReason === null && !empty($settings['autoUpdate']['skipMajor'])
+                && self::majorBump($item['installedVersion'] ?? null, $item['upstreamVersion'] ?? null))
+            $heldReason = 'major';
 
         // the age hold gates the automatic phase only: a held release is still offered
         $flagged = $available && !$ignored;
@@ -37,6 +45,17 @@ final class Policy {
             'actionable' => $actionable,
             'autoEligible' => $autoEligible,
         ];
+    }
+
+    /** Both versions are dotted semver and the upstream major is higher (1.9.4 -> 2.0.0,
+     *  v3.1 -> v4.0). A bare number (a build counter such as 4521) never counts. */
+    public static function majorBump(?string $installed, ?string $upstream): bool {
+        if ($installed === null || $upstream === null) return false;
+        if (!str_contains($installed, '.') || !str_contains($upstream, '.')) return false;
+        $a = Version::parse($installed);
+        $b = Version::parse($upstream);
+        if ($a['scheme'] !== Version::SEMVER || $b['scheme'] !== Version::SEMVER) return false;
+        return (int)$b['major'] > (int)$a['major'];
     }
 
     /** The ignore list is the only opt-out: an ignored item is never flagged. */

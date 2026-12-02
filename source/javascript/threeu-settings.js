@@ -384,6 +384,9 @@
         '<label class="thu-check"><input type="checkbox" data-path="autoUpdate.plugins" data-bool="1"' + (get(s, 'autoUpdate.plugins') ? ' checked' : '') + '>Update plugins automatically</label>') +
       row('Auto-update containers', '',
         '<label class="thu-check"><input type="checkbox" data-path="autoUpdate.containers" data-bool="1"' + (get(s, 'autoUpdate.containers') ? ' checked' : '') + '>Update containers automatically</label>') +
+      row('Skip major versions',
+        'Leave a new major version (2.x to 3.0) for you to update by hand. Applies to plugins and containers whose versions follow semantic versioning.',
+        '<label class="thu-check"><input type="checkbox" data-path="autoUpdate.skipMajor" data-bool="1"' + (get(s, 'autoUpdate.skipMajor') ? ' checked' : '') + '>Never auto-update to a new major version</label>') +
       /* box, unit and error on one line (thu-days) */
       row('Plugin minimum release age',
         'How many days old a given plugin release must be before it can qualify for auto-updates. 0 means no wait.',

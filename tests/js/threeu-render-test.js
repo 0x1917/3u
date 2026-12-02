@@ -1390,7 +1390,7 @@ STATUS.containers.pop(); STATUS.containers.pop();
    the container tab does: a plugin has no Unraid template and no update plane,
    so running the container test against it used to print "unmanaged" on every
    quiet plugin and never "up to date". */
-const CHIP_FAMILIES = ['update', 'held', 'pending', 'unknown', 'pinned', 'error', 'ok', 'ignored', 'warning'];
+const CHIP_FAMILIES = ['update', 'held', 'pending', 'unknown', 'pinned', 'error', 'ok', 'ignored', 'warning', 'major'];
 const JARGON = ['digest', 'plane', 'pluginurl', 'semver', 'calver', 'scheme', 'policy'];
 function statusCellOf(html, id) {
   const row = html.split('<tr>').find((r) => r.indexOf('data-tu-id="' + id + '"') >= 0) || '';
@@ -1408,10 +1408,10 @@ STATUS.plugins.push(
   { id: 'nourl.plg', name: 'nourl', installedVersion: '2.0.0', upstreamVersion: null,
     available: false, flagged: false, actionable: true, error: null,
     warning: 'no-pluginURL', ageDays: null, icon: null },
-  /* A semver pair carries no bump word in its status cell (the
-     patch/minor/major pills are gone); it wears the plain update pill */
+  /* A major bump (the backend's majorBump) wears the major pill; a minor or
+     patch bump wears the plain update pill */
   { id: 'maj.plg', name: 'maj', installedVersion: '1.2.3', upstreamVersion: '2.0.0',
-    available: true, flagged: true, actionable: true, error: null, ageDays: 5 },
+    available: true, flagged: true, actionable: true, error: null, ageDays: 5, majorBump: true },
   { id: 'pat.plg', name: 'pat', installedVersion: '1.2.3', upstreamVersion: '1.2.4',
     available: true, flagged: true, actionable: true, error: null, ageDays: 4 });
 STATUS.containers.push(
@@ -1419,6 +1419,18 @@ STATUS.containers.push(
   { id: 'held1', name: 'held1', image: 'acme/held:1', scheme: 'digest', available: true,
     flagged: false, heldReason: 'age', ageDays: 1, actionable: true, error: null,
     warning: null, running: true, manager: 'dockerman', hasTemplate: true },
+  /* a major bump still inside the minimum release age: major, not pending */
+  { id: 'majyoung', name: 'majyoung', image: 'acme/young:latest', scheme: 'digest', available: true,
+    flagged: true, heldReason: 'age', majorBump: true, installedVersion: '8.39.0', upstreamVersion: '9.11.0', ageDays: 1,
+    actionable: true, error: null, warning: null, running: true, manager: 'dockerman', hasTemplate: true },
+  /* the same row the instant it is un-ignored, before the backend echoes flagged */
+  { id: 'majunign', name: 'majunign', image: 'acme/unign:latest', scheme: 'digest', available: true,
+    flagged: false, ignored: false, heldReason: 'age', majorBump: true, ageDays: 1,
+    actionable: true, error: null, warning: null, running: true, manager: 'dockerman', hasTemplate: true },
+  /* a major bump "Skip major versions" leaves to the user */
+  { id: 'major1', name: 'major1', image: 'acme/major:latest', scheme: 'digest', available: true,
+    flagged: true, heldReason: 'major', installedVersion: '1.9.4', upstreamVersion: '2.0.0', ageDays: 9,
+    actionable: true, error: null, warning: null, running: true, manager: 'dockerman', hasTemplate: true },
   /* a container the plane answered for with no usable update data: an ERROR
      state now, red pill and a plain reason */
   { id: 'nodig', name: 'nodig', image: 'acme/local:1', scheme: 'digest', available: false,
@@ -1463,6 +1475,20 @@ eq(true, statusCellOf(contHtml, 'held1').indexOf('>pending</span>') >= 0,
   'the age-gated pill reads "pending", in the one-word pattern the other pills use');
 eq(true, statusCellOf(contHtml, 'held1').indexOf('thu-chip-pending') >= 0,
   'the pending pill wears its own colour family (orange)');
+eq(true, statusCellOf(contHtml, 'major1').indexOf('>major</span>') >= 0,
+  'a major bump held by "Skip major versions" reads "major"');
+eq(true, statusCellOf(plugHtml, 'maj.plg').indexOf('>major</span>') >= 0
+  && statusCellOf(plugHtml, 'maj.plg').indexOf('thu-chip-major') >= 0,
+  'every major version update wears the teal major pill, held or not');
+eq(true, statusCellOf(plugHtml, 'pat.plg').indexOf('>update available</span>') >= 0,
+  'a patch bump keeps the plain update pill');
+eq(true, statusCellOf(contHtml, 'majyoung').indexOf('>major</span>') >= 0
+  && statusCellOf(contHtml, 'majyoung').indexOf('>pending</span>') >= 0,
+  'a major update the release age still holds wears both: pending for the age, major regardless of it');
+eq(true, statusCellOf(contHtml, 'majunign').indexOf('>major</span>') >= 0,
+  'un-ignoring a major update keeps the major pill, before and after the backend catches up');
+eq(true, statusCellOf(contHtml, 'major1').indexOf('thu-chip-major') >= 0,
+  'in the major family, held or not');
 eq(true, statusCellOf(contHtml, 'nodig').indexOf('>error</span>') >= 0,
   'a row 3U cannot fetch upstream information for reads "error"');
 eq(false, contHtml.indexOf('>no digest<') >= 0, 'the word digest never labels a pill');

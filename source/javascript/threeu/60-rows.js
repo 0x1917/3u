@@ -28,7 +28,7 @@
       } else if (view === 'notoffered') {
         /* an update nothing flags and nothing holds */
         if (rows[i].available && !rows[i].error && !rows[i].flagged
-            && rows[i].heldReason !== 'age') { out.push(rows[i]); }
+            && !rows[i].heldReason) { out.push(rows[i]); }
       } else if (view === 'nosource') {
         if (!rows[i].available && !rows[i].error && rows[i].upstreamVersion === null) {
           out.push(rows[i]);

@@ -19,6 +19,7 @@
   --tu-blue: #5b9bd5;
   --tu-violet: #a48ce0;
   --tu-pink: #e06fa8;
+  --tu-teal: #3fbfb0;
   --tu-red: #e2574c;
   --tu-radius: 10px;
   --tu-space: 8px;
@@ -121,6 +122,7 @@
      .thu-chip-update     green    a newer version is ready to install
      .thu-chip-held       amber    an update exists, 3U is not offering it
      .thu-chip-pending    orange   an update exists, the age gate waits
+     .thu-chip-major      teal     the update is a new semver major version
      .thu-chip-unknown    yellow   3U could not check the entry
      .thu-chip-pinned     blue     a fixed version tag, nothing to install
      .thu-chip-error      red      an error state (the hover says which)
@@ -150,6 +152,7 @@
 .thu-chip-ok { color: var(--tu-fg-dim); border-color: var(--tu-fg-dim); background: rgba(138, 141, 145, 0.10); }
 .thu-chip-ignored { color: var(--tu-violet); border-color: var(--tu-violet); background: rgba(164, 140, 224, 0.12); }
 .thu-chip-warning { color: var(--tu-pink); border-color: var(--tu-pink); background: rgba(224, 111, 168, 0.12); }
+.thu-chip-major { color: var(--tu-teal); border-color: var(--tu-teal); background: rgba(63, 191, 176, 0.12); }
 
 /* Table */
 

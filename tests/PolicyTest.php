@@ -231,4 +231,30 @@ final class PolicyTest {
         T::eq(false, Policy::evaluate($sibling, $ign, $now)['ignored'], 'a sibling id is not ignored');
     }
 
+
+    /** "Skip major versions" holds a semver major bump out of the automatic phase only. */
+    public static function testSkipMajorHoldsAMajorBump(): void {
+        $now = 1_800_000_000;
+        $item = fn (string $from, string $to, string $type = 'container') => ['type' => $type, 'id' => 'x',
+            'available' => true, 'actionable' => true, 'installedVersion' => $from, 'upstreamVersion' => $to,
+            'releaseTs' => $now - 30 * 86400];
+        $on = self::settings(['autoUpdate' => ['skipMajor' => true]]);
+
+        $r = Policy::evaluate($item('1.9.4', '2.0.0'), $on, $now);
+        T::eq('major', $r['heldReason'], 'a major bump is held');
+        T::eq(false, $r['autoEligible'], 'so the automatic phase skips it');
+        T::eq(true, $r['flagged'], 'but it is still offered, notified, and manually applicable');
+        T::eq('major', Policy::evaluate($item('v3.1.0', 'v4.0.0', 'plugin'), $on, $now)['heldReason'], 'a v prefix is still semver, plugins too');
+
+        T::eq(null, Policy::evaluate($item('1.9.4', '1.10.0'), $on, $now)['heldReason'], 'a minor bump is not held');
+        T::eq(null, Policy::evaluate($item('1.9.4', '1.9.5'), $on, $now)['heldReason'], 'nor a patch');
+        T::eq(true, Policy::evaluate($item('1.9.4', '2.0.0'), self::settings(), $now)['autoEligible'], 'the toggle off: majors update as before');
+        T::eq(null, Policy::evaluate($item('2026.10.01', '2027.01.01', 'plugin'), $on, $now)['heldReason'], 'CalVer has no major version');
+        T::eq(null, Policy::evaluate($item('4521', '4522'), $on, $now)['heldReason'], 'a bare build number is not semver');
+        T::eq(null, Policy::evaluate($item('latest:abc123', '2.0.0'), $on, $now)['heldReason'], 'an unnamed installed build cannot be compared');
+
+        $young = $item('1.9.4', '2.0.0'); $young['releaseTs'] = $now - 86400;
+        T::eq('age', Policy::evaluate($young, self::settings(['autoUpdate' => ['skipMajor' => true],
+            'releaseAge' => ['imageMinDays' => 7]]), $now)['heldReason'], 'the age hold is reported first');
+    }
 }
