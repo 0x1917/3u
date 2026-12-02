@@ -148,12 +148,13 @@ days, skips the registry. A name recorded by an update outranks a registry
 lookup, which outranks a source-commit match. Entries for builds no longer
 installed are dropped, and the file is written only on a change.
 
-**Rate-limit budget.** Every registry answer's `ratelimit-remaining` is read; at
-20 or fewer, 3U stops registry reads for the rest of the run, leaving room for
+**Rate-limit budget.** Every registry answer's `ratelimit-remaining` (or
+Codeberg's `ratelimit: "<policy>";r=<left>;t=<seconds>`) is read; at 20 or
+fewer, 3U stops registry reads for the rest of the run, leaving room for
 Unraid's own check on the same allowance. A 429 is retried once after 2 s (at
 most 3 retries per map scan). Affected rows keep their digest or stored label
-and get `rateLimited`. On GitHub, one rate limit stops that request's remaining
-GitHub calls. Update runs read the registry from cache only.
+and get `rateLimited`. On GitHub or Codeberg, one rate limit stops the remaining
+release-note calls to that forge only. Update runs read the registry from cache only.
 
 ## Check pipeline
 
@@ -194,10 +195,17 @@ Availability has its own source:
 - **Container:** local digest against remote digest. The `updated` flag in
   `docker.json` means "up to date" and is never read.
 
-**Repository.** A container's GitHub repository is its image's
+**Registries.** Versions and build dates are read from Docker Hub, ghcr.io
+(and lscr.io, which fronts it), and Codeberg (`codeberg.org`), each with an
+anonymous pull token. Images on any other registry keep the digest comparison
+alone.
+
+**Repository.** A container's GitHub or Codeberg repository is its image's
 `org.opencontainers.image.source` label, else its template's `<Project>` (read
 from the template file when `docker.json` has none). It drives release notes and
-the repository button, never a version.
+the repository button, never a version. Release notes come from that forge's
+release list: `api.github.com`, or Codeberg's Forgejo API
+(`codeberg.org/api/v1`), which answers the same release, tag, and commit shapes.
 
 **Upstream version** comes from the registry, never GitHub, for the row's own
 tag:

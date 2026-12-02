@@ -278,6 +278,7 @@ case 'get-changelog': {
     $failure = $changelog->failure();
     if ($payload['text'] === null && $failure !== null) {
         $payload['reason'] = $failure;
+        $payload['forge'] = $changelog->failureForge() ?? 'GitHub';
         if ($failure === 'ratelimited') {
             $payload['tokenSet'] = (string)($settings['github']['token'] ?? '') !== '';
         }

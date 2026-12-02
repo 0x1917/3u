@@ -118,11 +118,16 @@
     return safeUrl(row.launchUrl);
   }
 
-  /* `owner/repo` for a GitHub URL, else null */
+  /* `owner/repo` for a GitHub or Codeberg URL, else null */
   function repoSlug(url) {
-    var m = /^https?:\/\/(?:www\.)?github\.com\/([^\/?#]+)\/([^\/?#]+)/i.exec(String(url || ''));
+    var m = /^https?:\/\/(?:www\.)?(?:github\.com|codeberg\.org)\/([^\/?#]+)\/([^\/?#]+)/i.exec(String(url || ''));
     if (!m) { return null; }
     return m[1] + '/' + m[2].replace(/\.git$/i, '');
+  }
+
+  /* the forge a repository URL is on, for the words around it */
+  function forgeName(url) {
+    return /^https?:\/\/(?:www\.)?codeberg\.org\//i.test(String(url || '')) ? 'Codeberg' : 'GitHub';
   }
 
   /* a plugin's subtext is its repository path, never the full URL or the author first */
@@ -169,12 +174,13 @@
     return '<i class="fa fa-' + esc(v.replace(/^fa-/, '')) + '"></i>';
   }
 
-  /* `docker` is the whale above; an unknown id falls back to the cube, never reaching markup */
+  /* `docker` and `codeberg` are the marks above; an unknown id falls back to the cube, never reaching markup */
   var REGISTRY_GLYPHS = ['github', 'cubes', 'cube'];
+  var REGISTRY_MARKS = { docker: DOCKER_WHALE, codeberg: CODEBERG_MARK };
 
   function registryGlyph(glyph) {
-    if (glyph === 'docker') {
-      return '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + DOCKER_WHALE + '"/></svg>';
+    if (Object.prototype.hasOwnProperty.call(REGISTRY_MARKS, glyph)) {
+      return '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + REGISTRY_MARKS[glyph] + '"/></svg>';
     }
     return '<i class="fa fa-' + (REGISTRY_GLYPHS.indexOf(glyph) >= 0 ? glyph : 'cube') + '"></i>';
   }
@@ -185,7 +191,9 @@
     /* the repository button leads the row */
     var repo = row.repoUrl || null;
     if (repo) {
-      links += '<button type="button" class="thu-iconbtn" data-tu-open="' + esc(repo) + '" title="Repository: open the project page"><i class="fa fa-github"></i></button>';
+      /* Font Awesome has no Codeberg mark: a Codeberg repo gets the git glyph */
+      var repoGlyph = forgeName(repo) === 'Codeberg' ? 'git' : 'github';
+      links += '<button type="button" class="thu-iconbtn" data-tu-open="' + esc(repo) + '" title="Repository: open the project page"><i class="fa fa-' + repoGlyph + '"></i></button>';
     }
     /* the registry the image is pulled from (resolved in api.php); no fallback link */
     var reg = row.registryLink || null;
@@ -290,7 +298,7 @@
       return 'No changelog source: this plugin declares no CHANGES section and no project URL, '
         + 'so 3U has nothing to fetch release notes from.';
     }
-    return 'To fix this, add the GitHub URL to the Project Page field in the container\'s Docker '
+    return 'To fix this, add the GitHub or Codeberg URL to the Project Page field in the container\'s Docker '
       + 'template (Docker tab > Edit container > Advanced View > Project Page).';
   }
 

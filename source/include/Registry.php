@@ -133,9 +133,10 @@ final class Registry {
     }
 
     /**
-     * The registry's budget headers: `ratelimit-remaining` (registry-1, ghcr) or
-     * `x-ratelimit-remaining` (hub.docker.com). At or below BUDGET_FLOOR, or on a
-     * 429, this run's registry reads stop, logged once.
+     * The registry's budget headers: `ratelimit-remaining` (registry-1, ghcr),
+     * `x-ratelimit-remaining` (hub.docker.com), or `ratelimit: "policy";r=N;t=S`
+     * (Codeberg, the IETF draft form). At or below BUDGET_FLOOR, or on a 429,
+     * this run's registry reads stop, logged once.
      */
     private function noteBudget(string $url, $res): void {
         if (!is_array($res)) return;
@@ -144,6 +145,7 @@ final class Registry {
         $raw = $h['x-ratelimit-remaining'] ?? $h['ratelimit-remaining'] ?? null;
         // Docker Hub sends `76;w=21600` (count;window): the count is the budget
         if ($raw !== null) $raw = trim(explode(';', (string)$raw, 2)[0]);
+        elseif (preg_match('/(?:^|;)\s*r=(\d+)/', (string)($h['ratelimit'] ?? ''), $m)) $raw = $m[1];
         if (is_numeric($raw)) {
             $left = (int)$raw;
             if ($this->budgetRemaining === null || $left < $this->budgetRemaining) {
@@ -189,6 +191,7 @@ final class Registry {
             'docker.io' => 'https://registry-1.docker.io',
             // lscr.io fronts ghcr.io: same token realm, manifests and configs
             'ghcr.io', 'lscr.io' => 'https://ghcr.io',
+            'codeberg.org' => 'https://codeberg.org',
             default     => null,
         };
     }
@@ -198,6 +201,9 @@ final class Registry {
             'docker.io' => 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:'
                            . $repo . ':pull',
             'ghcr.io', 'lscr.io' => 'https://ghcr.io/token?scope=repository:' . $repo . ':pull',
+            // Codeberg's realm hands out anonymous pull tokens for public packages
+            'codeberg.org' => 'https://codeberg.org/v2/token?service=container_registry&scope=repository:'
+                           . $repo . ':pull',
             default     => null,
         };
     }

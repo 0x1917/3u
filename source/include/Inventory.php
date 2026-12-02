@@ -89,8 +89,12 @@ final class Inventory {
     public static function repoFromUrl(?string $url): ?string {
         if (!$url) return null;
         $pattern = '#^https?://(?:raw\.githubusercontent\.com|github\.com)/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#';
-        if (!preg_match($pattern, $url, $m)) return null;
-        return 'https://github.com/' . $m[1];
+        if (preg_match($pattern, $url, $m)) return 'https://github.com/' . $m[1];
+        // Codeberg serves raw files and release assets under the repo's own path
+        if (preg_match('#^https?://codeberg\.org/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#', $url, $m)) {
+            return 'https://codeberg.org/' . $m[1];
+        }
+        return null;
     }
 
     /**

@@ -87,6 +87,11 @@
       ? '<a href="' + esc(repo) + '" target="_blank" rel="noreferrer">'
         + esc(slug || repo) + '</a>'
       : null;
+    var forge = doc && doc.forge ? String(doc.forge) : 'GitHub';
+    if (reason === 'ratelimited' && forge !== 'GitHub') {
+      return '<p class="threeu-empty"><i class="fa fa-hourglass-half"></i> ' + esc(forge)
+        + ' is rate limiting 3U. The window resets on its own, then the notes can be fetched again.</p>';
+    }
     if (reason === 'ratelimited') {
       return '<p class="threeu-empty"><i class="fa fa-hourglass-half"></i> GitHub is rate limiting 3U'
         + (doc.tokenSet
@@ -96,9 +101,9 @@
         + '</p>';
     }
     if (reason === 'forbidden') {
-      return '<p class="threeu-empty"><i class="fa fa-lock"></i> GitHub refused the request for <b>'
+      return '<p class="threeu-empty"><i class="fa fa-lock"></i> ' + esc(forge) + ' refused the request for <b>'
         + name + '</b> (403, forbidden).'
-        + (doc.tokenSet ? ' The token may not have permission to read this repository.' : '')
+        + (doc.tokenSet && forge === 'GitHub' ? ' The token may not have permission to read this repository.' : '')
         + ' No release notes can be read from it.</p>';
     }
     if (reason === 'nonotes') {
@@ -108,15 +113,15 @@
     if (reason === 'noreleases') {
       return '<p class="threeu-empty"><i class="fa fa-info-circle"></i> No release notes found for <b>'
         + name + '</b>.'
-        + (link ? ' 3U reads GitHub releases from ' + link + ', and that repository publishes no releases.'
-                : ' 3U found no GitHub repository that publishes releases for this image.')
+        + (link ? ' 3U reads ' + forgeName(repo) + ' releases from ' + link + ', and that repository publishes no releases.'
+                : ' 3U found no GitHub or Codeberg repository that publishes releases for this image.')
         + '</p>';
     }
     if (reason === 'notfound') {
       return '<p class="threeu-empty"><i class="fa fa-info-circle"></i> No release notes found for <b>'
         + name + '</b>.'
-        + (link ? ' The GitHub repository 3U reads for this row (' + link + ') does not answer.' : '')
-        + ' If the image\'s project is a different GitHub repository, put its URL in the Project field'
+        + (link ? ' The ' + forgeName(repo) + ' repository 3U reads for this row (' + link + ') does not answer.' : '')
+        + ' If the image\'s project is a different GitHub or Codeberg repository, put its URL in the Project field'
         + ' of the Unraid container template.</p>';
     }
     return '<p class="threeu-empty"><i class="fa fa-info-circle"></i> No changelog found for '

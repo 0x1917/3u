@@ -105,6 +105,8 @@ are never held.
 ## GitHub token
 
 GitHub is used for release notes only; versions come from image registries.
+Release notes from Codeberg need no token: Codeberg allows 2,000 requests every
+10 minutes, and the GitHub token is never sent there.
 Anonymous access allows about 60 requests an hour, and a token about 5,000. A
 check makes one request per repository with an update. Hitting the limit only
 hides release notes.

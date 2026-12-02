@@ -237,6 +237,8 @@ function threeu_github_repo(?string $url): ?string {
  *   ghcr.io    <github repo>/pkgs/container/<name>; the owner's guess when no
  *              label names the repo (GitHub's /orgs package routes 500 anonymously)
  *   lscr.io    github.com/linuxserver/docker-<name>/pkgs/container/<name>
+ *   codeberg.org  codeberg.org/<owner>/-/packages/container/<name>, which
+ *              redirects to the newest version
  *   other      https://<host>/<repo>
  */
 function threeu_registry_link(string $image, ?string $sourceRepo = null,
@@ -280,6 +282,14 @@ function threeu_registry_link(string $image, ?string $sourceRepo = null,
                     . '/pkgs/container/' . rawurlencode($name),
                 'glyph' => 'cubes',
                 'title' => 'LinuxServer: open the image page'];
+    }
+    if ($lower === 'codeberg.org' && $owner !== null) {
+        // the package name is the path after the owner, which may itself hold a slash
+        $package = implode('/', array_slice($segments, 1));
+        return ['host' => $host,
+                'url' => 'https://codeberg.org/' . rawurlencode($owner) . '/-/packages/container/'
+                    . rawurlencode($package),
+                'glyph' => 'codeberg', 'title' => 'Codeberg: open the package page'];
     }
     return ['host' => $host, 'url' => 'https://' . $host . '/' . $repo, 'glyph' => 'cube',
             'title' => $host . ': open the registry page'];

@@ -109,12 +109,13 @@ row; `warning` means it could not verify the row, for an expected reason.
 **Registry links.** `registryLink` is `{host, url, glyph, title}`, or null when
 the image names no repository path.
 
-| Image                        | `url`                                                                                                                          | `glyph`  |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- |
-| `docker.io`                  | `hub.docker.com/r/<owner>/<repo>`; official images `hub.docker.com/_/<name>`                                                   | `docker` |
-| `ghcr.io/<owner>/<name>`     | `github.com/<owner>/<repo>/pkgs/container/<name>`, where `<repo>` is the source repository if `<owner>` owns it, else `<name>` | `cubes`  |
-| `lscr.io/linuxserver/<name>` | `github.com/linuxserver/docker-<name>/pkgs/container/<name>`                                                                   | `cubes`  |
-| anything else                | `https://<host>/<owner>/<name>`                                                                                                | `cube`   |
+| Image                         | `url`                                                                                                                          | `glyph`    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| `docker.io`                   | `hub.docker.com/r/<owner>/<repo>`; official images `hub.docker.com/_/<name>`                                                   | `docker`   |
+| `ghcr.io/<owner>/<name>`      | `github.com/<owner>/<repo>/pkgs/container/<name>`, where `<repo>` is the source repository if `<owner>` owns it, else `<name>` | `cubes`    |
+| `lscr.io/linuxserver/<name>`  | `github.com/linuxserver/docker-<name>/pkgs/container/<name>`                                                                   | `cubes`    |
+| `codeberg.org/<owner>/<name>` | `codeberg.org/<owner>/-/packages/container/<name>` (redirects to the newest version)                                           | `codeberg` |
+| anything else                 | `https://<host>/<owner>/<name>`                                                                                                | `cube`     |
 
 ### `get-settings`
 
@@ -144,14 +145,15 @@ Input: `type` (`plugin` or `container`) and `id`.
 
 | Field                | Meaning                                                                                                            |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `source`             | `plg-changes` (the plugin's `<CHANGES>`) or `github-releases`                                                      |
+| `source`             | `plg-changes` (the plugin's `<CHANGES>`), `github-releases`, or `codeberg-releases`                                |
 | `url`                | The release page                                                                                                   |
 | `fetchedAt`          | When the notes were fetched                                                                                        |
 | `text`               | The notes, or null when there is nothing to show                                                                   |
-| `tag`, `publishedAt` | `github-releases` only: the release the notes describe                                                             |
-| `previous`           | `github-releases` only: earlier releases (`tag`, `publishedAt`, `text`), newest first. Omitted when rate-limited   |
+| `tag`, `publishedAt` | Releases only: the release the notes describe                                                                      |
+| `previous`           | Releases only: earlier releases (`tag`, `publishedAt`, `text`), newest first. Omitted when rate-limited            |
 | `fallback`, `wanted` | `"newest-release"` and the version asked for, when the row's own release wasn't found and the newest one stands in |
 | `reason`             | Why `text` is null: `ratelimited` (with `tokenSet`), `forbidden`, `nonotes`, `notfound`, or `noreleases`           |
+| `forge`              | With `ratelimited` or `forbidden`: the forge that refused, `GitHub` or `Codeberg`                                  |
 
 For a container, 3U finds the recorded release by the image's revision label,
 then its version label, then `upstreamVersion` and its spelling variants. GitHub

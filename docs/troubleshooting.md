@@ -113,7 +113,7 @@ If neither exists, there's no button, by design. 3U doesn't guess a repository
 from the image name (`linuxserver/sonarr` lives at `linuxserver/docker-sonarr`),
 since a wrong guess would show another project's release notes. Containers made
 with Unraid's Add Container form have no `<Project>`; add the project's GitHub
-URL there.
+or Codeberg URL there.
 
 ## A container can't be updated
 
@@ -138,6 +138,10 @@ afterwards is reported as `still on the same image after update_container`.
 **GitHub** (release notes only; versions come from registries). Anonymous
 clients get 60 requests an hour; a token in **Settings** raises that to 5,000.
 Limits are cached for an hour and clear by themselves.
+
+**Codeberg** (release notes, and versions for images on `codeberg.org`). It
+allows 2,000 requests every 10 minutes with no token, and the window resets by
+itself.
 
 **Registry** (the pink `warning` pill whose hover mentions a rate limit). Docker Hub throttles per public
 address, and Unraid's own update check shares that budget. The next check

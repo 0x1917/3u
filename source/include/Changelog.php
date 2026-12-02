@@ -1,10 +1,10 @@
 <?php
 /**
  * 3U — Release notes and the fetch cache (cache.json, which the registry plane
- * shares). Plugins: the <CHANGES> of the staged .plg. Containers: GitHub
- * releases of the repo containerRepo() resolves; a dockerMan template is never
- * a source. TTLs: releases 24 h, not-found/empty 6 h, errors 1 h. A template
- * body is never cached or logged.
+ * shares). Plugins: the <CHANGES> of the staged .plg. Containers: the GitHub or
+ * Codeberg releases of the repo containerRepo() resolves (see forge()); a
+ * dockerMan template is never a source. TTLs: releases 24 h, not-found/empty
+ * 6 h, errors 1 h. A template body is never cached or logged.
  */
 final class Changelog {
     private array $paths;
@@ -18,10 +18,14 @@ final class Changelog {
     /** Keys this instance changed: a write merges only these, so a concurrent process's entries survive. */
     private array $touched = [];
     private bool $deferred = false;
-    /** Set by a rate limit: every later request from this instance would fail the same way, so none is sent. */
+    /** Hosts that rate limited this instance: every later request to one would fail the same way, so none is sent. */
+    private array $haltedHosts = [];
+    /** The last fetch was not sent, because its host had rate limited this instance. */
     private bool $halted = false;
     /** 'ratelimited', 'forbidden' or null: the dialog tells the reader. */
     private ?string $failure = null;
+    /** The forge behind $failure ('GitHub', 'Codeberg'), so the dialog names it. */
+    private ?string $failureForge = null;
     /** One forbidden line per repo, not one per probe. */
     private array $forbiddenLogged = [];
 
@@ -42,15 +46,18 @@ final class Changelog {
     /** Room for a large server before a fully scanned tag map is evicted. */
     const MAX_ENTRIES = 1000;
 
-    /** One GitHub read; after a rate limit, none (the callers degrade as on a dead network). */
+    /** One read; after a host's rate limit, none to that host (the callers degrade as on a dead network). */
     private function fetch(string $url) {
+        $host = strtolower((string)parse_url($url, PHP_URL_HOST));
+        $this->halted = isset($this->haltedHosts[$host]);
         if ($this->halted) return false;
         $res = $this->fetcher !== null
             ? ($this->fetcher)($url)
             : threeu_fetch($url, 10, self::MAX_BYTES, $this->token, $this->transport);
         if (is_array($res) && self::isRateLimited($res)) {
-            $this->halted = true;
+            $this->haltedHosts[$host] = true;
             $this->failure = 'ratelimited';
+            $this->failureForge = $host === 'codeberg.org' ? 'Codeberg' : 'GitHub';
         }
         return $res;
     }
@@ -86,30 +93,36 @@ final class Changelog {
     private function noteFailure(string $key, string $repo, string $action, array $res,
                                  bool $cache = true): void {
         $code = (int)($res['code'] ?? 0);
+        $f = self::forge($repo);
+        $this->failureForge = $f['name'];
         if (self::isRateLimited($res)) {
-            $this->halted = true;
+            $this->haltedHosts[$f['host']] = true;
             $this->failure = 'ratelimited';
-            threeu_log('warn', "github: rate limited while {$action} (HTTP {$code})"
-                . ($this->token === ''
+            // the token raises GitHub's budget only; Codeberg's window resets on its own
+            threeu_log('warn', "{$f['log']}: rate limited while {$action} (HTTP {$code})"
+                . ($f['name'] !== 'GitHub' ? '; the window resets on its own'
+                    : ($this->token === ''
                     ? ', and no GitHub token is set: an anonymous client gets 60 requests'
                       . ' an hour, a token raises that to 5,000 (3U Settings > GitHub token)'
-                    : "; this token's hourly budget is used up and the window resets on its own"));
+                    : "; this token's hourly budget is used up and the window resets on its own")));
             if ($cache) $this->cachePutError($key, 'ratelimited', 1);
             return;
         }
         $this->failure = 'forbidden';
         if (!isset($this->forbiddenLogged[$repo])) {
             $this->forbiddenLogged[$repo] = true;
-            threeu_log('warn', "github: {$repo} answered HTTP {$code} (forbidden: "
+            threeu_log('warn', "{$f['log']}: {$repo} answered HTTP {$code} (forbidden: "
                 . self::errorMessage($res) . '); no release notes can be read from it'
-                . ($this->token === '' ? '' : ', check the GitHub token\'s permissions'));
+                . ($this->token === '' || $f['name'] !== 'GitHub' ? '' : ', check the GitHub token\'s permissions'));
         }
         if ($cache) $this->cachePutError($key, 'forbidden', 1);
     }
 
     public function failure(): ?string { return $this->failure; }
 
-    public function halted(): bool { return $this->halted; }
+    public function failureForge(): ?string { return $this->failureForge; }
+
+    public function halted(): bool { return $this->haltedHosts !== []; }
 
     /** Drop every cached failure, successes kept: a changed token makes them all stale. */
     public function dropErrors(): int {
@@ -255,11 +268,11 @@ final class Changelog {
     }
 
     /**
-     * When GitHub published the release for $version, or null: the cached release
+     * When the forge published the release for $version, or null: the cached release
      * list first (one request a day per repo), then the exact tag.
      */
     public function releasePublishedTs(string $repo, string $version): ?int {
-        if (!self::isGitHubRepo($repo) || trim($version) === '') return null;
+        if (!self::isRepo($repo) || trim($version) === '') return null;
         $spellings = self::probeSpellings($version);
         $list = $this->ghList($repo);
         if ($list === null && $this->cacheFresh("ghlist:{$repo}") !== null) return null;
@@ -281,9 +294,10 @@ final class Changelog {
      * @return array{tag:string,publishedAt:string,body:string,url:string}|null
      */
     public function ghRelease(string $repo, string $tag, ?array $spellings = null): ?array {
-        if (!self::isGitHubRepo($repo)) return null;
+        if (!self::isRepo($repo)) return null;
         $tag = trim($tag);
         if ($tag === '') return null;
+        $f = self::forge($repo);
         foreach (($spellings ?? self::tagSpellings($tag)) as $t) {
             $key = "ghtag:{$repo}:{$t}";
             $raw = $this->cacheFresh($key);
@@ -293,12 +307,12 @@ final class Changelog {
                         'body' => $raw['text'] ?? '', 'url' => $raw['url'] ?? null,
                         'fetchedAt' => (string)($raw['fetchedAt'] ?? '')];
             }
-            $url = 'https://api.github.com/repos/' . $repo . '/releases/tags/' . rawurlencode($t);
+            $url = $f['api'] . '/releases/tags/' . rawurlencode($t);
             $res = $this->fetch($url);
             if ($res === false) {
                 // a rate limit already said so: not an unreachable host
                 if ($this->halted) return null;
-                threeu_log('warn', "github: cannot reach api.github.com while reading {$repo} "
+                threeu_log('warn', "{$f['log']}: cannot reach {$f['host']} while reading {$repo} "
                     . "tag {$t}: no answer (transport error, timeout, or an answer over the "
                     . self::MAX_BYTES . ' byte cap)');
                 return null;
@@ -310,7 +324,7 @@ final class Changelog {
             }
             if ($code === 404) continue;
             if ($code >= 400) {
-                threeu_log('warn', "github: {$repo} tag {$t} answered HTTP {$code}; "
+                threeu_log('warn', "{$f['log']}: {$repo} tag {$t} answered HTTP {$code}; "
                     . 'no release notes from this spelling');
                 return null;
             }
@@ -318,7 +332,7 @@ final class Changelog {
             if ($rel === null) return null;
             $releaseUrl = $rel['url'] !== '' ? $rel['url'] : $url;
             $this->cachePut($key, ['fetchedAt' => threeu_now_iso(), 'ttlHours' => 24,
-                'source' => 'github-releases', 'url' => $releaseUrl, 'text' => $rel['body'],
+                'source' => $f['source'], 'url' => $releaseUrl, 'text' => $rel['body'],
                 'tag' => $rel['tag'], 'publishedAt' => $rel['publishedAt']]);
             return $rel + ['url' => $releaseUrl, 'fetchedAt' => threeu_now_iso()];
         }
@@ -338,12 +352,13 @@ final class Changelog {
                     'body' => $raw['text'] ?? '', 'url' => $raw['url'] ?? null,
                     'fetchedAt' => (string)($raw['fetchedAt'] ?? '')];
         }
-        if (!$this->isGitHubRepo($repo)) return null;
-        $url = 'https://api.github.com/repos/' . $repo . '/releases/latest';
+        if (!self::isRepo($repo)) return null;
+        $f = self::forge($repo);
+        $url = $f['api'] . '/releases/latest';
         $res = $this->fetch($url);
         if ($res === false) {
             if ($this->halted) return null;
-            threeu_log('warn', "github: cannot reach api.github.com while reading {$repo} "
+            threeu_log('warn', "{$f['log']}: cannot reach {$f['host']} while reading {$repo} "
                 . 'latest release: no answer (transport error, timeout, or an answer over the '
                 . self::MAX_BYTES . ' byte cap)');
             return null;
@@ -353,7 +368,7 @@ final class Changelog {
             return null;
         }
         if ((int)$res['code'] >= 400) {
-            threeu_log('warn', "github: {$repo} latest release answered HTTP "
+            threeu_log('warn', "{$f['log']}: {$repo} latest release answered HTTP "
                 . (int)$res['code']);
             return null;
         }
@@ -362,7 +377,7 @@ final class Changelog {
         // the dialog links the release page (html_url), not the API endpoint
         $releaseUrl = $rel['url'] !== '' ? $rel['url'] : $url;
         $this->cachePut($key, ['fetchedAt' => threeu_now_iso(), 'ttlHours' => 24,
-            'source' => 'github-releases', 'url' => $releaseUrl, 'text' => $rel['body'],
+            'source' => $f['source'], 'url' => $releaseUrl, 'text' => $rel['body'],
             'tag' => $rel['tag'], 'publishedAt' => $rel['publishedAt']]);
         return $rel + ['url' => $releaseUrl, 'fetchedAt' => threeu_now_iso()];
     }
@@ -406,7 +421,7 @@ final class Changelog {
      */
     public function tagsForCommit(string $repo, string $sha): array {
         $sha = strtolower(trim($sha));
-        if (!self::isGitHubRepo($repo) || preg_match('/^[0-9a-f]{7,40}$/', $sha) !== 1) return [];
+        if (!self::isRepo($repo) || preg_match('/^[0-9a-f]{7,40}$/', $sha) !== 1) return [];
         $key = "ghtags:{$repo}";
         $find = function ($tags) use ($sha): array {
             $out = [];
@@ -422,7 +437,8 @@ final class Changelog {
             $age = time() - (strtotime((string)($hit['fetchedAt'] ?? '')) ?: 0);
             if ($names !== [] || $age < 3600) return $names;
         }
-        $res = $this->fetch('https://api.github.com/repos/' . $repo . '/tags?per_page=100');
+        $f = self::forge($repo);
+        $res = $this->fetch($f['api'] . '/tags?' . $f['page'] . '=100');
         if ($res === false) return [];
         $code = (int)($res['code'] ?? 0);
         if ($code === 403 || $code === 429) {
@@ -496,14 +512,15 @@ final class Changelog {
 
     /** What GitHub shows for an empty release body: the tag and the tagged commit's subject. */
     private function emptyBodyText(string $repo, string $tag): ?string {
-        if ($tag === '' || !$this->isGitHubRepo($repo)) return null;
+        if ($tag === '' || !self::isRepo($repo)) return null;
         $key = "ghcommit:{$repo}:{$tag}";
         $raw = $this->cacheFresh($key);
         if ($raw !== null) {
             if (($raw['error'] ?? null) !== null) return null;
             if (isset($raw['text'])) return (string)$raw['text'];
         }
-        $url = 'https://api.github.com/repos/' . $repo . '/commits/' . rawurlencode($tag);
+        $f = self::forge($repo);
+        $url = $f['api'] . '/' . $f['commit'] . rawurlencode($tag);
         $res = $this->fetch($url);
         if ($res === false) return null;
         if ((int)$res['code'] === 403 || (int)$res['code'] === 429) {
@@ -541,7 +558,7 @@ final class Changelog {
 
 
     /**
-     * The row's GitHub repo: the OCI source label, else the template's <Project>.
+     * The row's GitHub or Codeberg repo: the OCI source label, else the template's <Project>.
      * The version and the changelog both resolve through here, so they agree.
      */
     public static function containerRepo(array $row): ?string {
@@ -622,15 +639,42 @@ final class Changelog {
         return ($slug !== null && $slug !== $primary) ? $slug : null;
     }
 
-    /** owner/repo from a GitHub URL or slug, or null. */
+    /**
+     * The repo key a URL or slug names, or null: `owner/repo` on GitHub,
+     * `codeberg.org/owner/repo` on Codeberg. The key picks the forge (forge()).
+     */
     public static function repoSlug(?string $source): ?string {
         if (!$source) return null;
-        if (!preg_match('#(?:^|github\.com[/:])([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$#', trim($source), $m)) return null;
-        return self::isGitHubRepo($m[1]) ? $m[1] : null;
+        $source = trim($source);
+        if (preg_match('#^(?:https?://)?(?:www\.)?codeberg\.org[/:]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$#i', $source, $m)) {
+            return 'codeberg.org/' . $m[1];
+        }
+        if (!preg_match('#(?:^|github\.com[/:])([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$#', $source, $m)) return null;
+        return self::isRepo($m[1]) ? $m[1] : null;
     }
 
-    private static function isGitHubRepo(string $repo): bool {
-        return (bool)preg_match('#^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$#', $repo);
+    private static function isRepo(string $repo): bool {
+        return (bool)preg_match('#^(?:codeberg\.org/)?[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$#', $repo);
+    }
+
+    /**
+     * Where a repo key's releases live. Codeberg runs Forgejo, whose API answers
+     * GitHub's release, tag, and commit shapes; it names the page size `limit`
+     * (it ignores `per_page`) and reads a commit by ref under `git/commits/`.
+     * @return array{name:string,log:string,host:string,api:string,web:string,page:string,commit:string,source:string}
+     */
+    public static function forge(string $repo): array {
+        if (str_starts_with($repo, 'codeberg.org/')) {
+            $path = substr($repo, strlen('codeberg.org/'));
+            return ['name' => 'Codeberg', 'log' => 'codeberg', 'host' => 'codeberg.org',
+                    'api' => 'https://codeberg.org/api/v1/repos/' . $path,
+                    'web' => 'https://codeberg.org/' . $path,
+                    'page' => 'limit', 'commit' => 'git/commits/', 'source' => 'codeberg-releases'];
+        }
+        return ['name' => 'GitHub', 'log' => 'github', 'host' => 'api.github.com',
+                'api' => 'https://api.github.com/repos/' . $repo,
+                'web' => 'https://github.com/' . $repo,
+                'page' => 'per_page', 'commit' => 'commits/', 'source' => 'github-releases'];
     }
 
     /** PURE: one release JSON body. */
@@ -702,7 +746,8 @@ final class Changelog {
             $list = $raw['releases'] ?? null;
             return is_array($list) ? $list : null;
         }
-        if (!self::isGitHubRepo($repo)) return null;
+        if (!self::isRepo($repo)) return null;
+        $f = self::forge($repo);
         $prior = $force ? $this->cacheEntry($key) : null;
         $keep = $prior !== null && ($prior['error'] ?? null) === null;
 
@@ -711,20 +756,19 @@ final class Changelog {
         $asked = [];
         foreach (self::PER_PAGE_LADDER as $perPage) {
             $asked[] = $perPage;
-            $res = $this->fetch('https://api.github.com/repos/' . $repo
-                . '/releases?per_page=' . $perPage);
+            $res = $this->fetch($f['api'] . '/releases?' . $f['page'] . '=' . $perPage);
             if ($res === false && $this->halted) break;
             if ($res !== false) {
                 if ($perPage !== self::PER_PAGE_LADDER[0]) {
-                    threeu_log('info', "github: {$repo} needs a smaller page; the "
-                        . self::PER_PAGE_LADDER[0] . "-release answer is too large, used per_page={$perPage}");
+                    threeu_log('info', "{$f['log']}: {$repo} needs a smaller page; the "
+                        . self::PER_PAGE_LADDER[0] . "-release answer is too large, used {$f['page']}={$perPage}");
                 }
                 break;
             }
         }
         if ($res === false) {
             if ($this->halted) return null;
-            threeu_log('warn', "github: cannot reach api.github.com while listing {$repo}: "
+            threeu_log('warn', "{$f['log']}: cannot reach {$f['host']} while listing {$repo}: "
                 . 'no answer at any page size (' . implode('/', $asked) . '): transport error, timeout, '
                 . 'or an answer over the ' . self::MAX_BYTES . ' byte cap');
             /* a repo that fails every size is not retried per click; a test seam never
@@ -740,14 +784,14 @@ final class Changelog {
             return null;
         }
         if ($code === 404) {
-            threeu_log('warn', "github: {$repo} answers 404 (private or deleted repository); "
+            threeu_log('warn', "{$f['log']}: {$repo} answers 404 (private or deleted repository); "
                 . 'the changelog falls back to the template project');
             // a label can name a private or deleted repo: pay the 404 once, not per click
             $this->cachePutError($key, 'notfound', 6);
             return null;
         }
         if ($code >= 400) {
-            threeu_log('warn', "github: {$repo} release list answered HTTP {$code}");
+            threeu_log('warn', "{$f['log']}: {$repo} release list answered HTTP {$code}");
             return null;
         }
         $list = self::parseGhReleases((string)$res['body']);
@@ -775,7 +819,7 @@ final class Changelog {
     }
 
     /**
-     * The GitHub release notes of the row's repo, or null; never fails the row.
+     * The GitHub or Codeberg release notes of the row's repo, or null; never fails the row.
      * @param array $row container row with imageSourceRepo/projectUrl
      */
     public function forContainer(array $row): ?array {
@@ -840,11 +884,12 @@ final class Changelog {
                 if ($fetchedAt === '') { $fetchedAt = $this->lastListAt; }
                 if ($fetchedAt === '') { $fetchedAt = threeu_now_iso(); }
                 $justFetched = (time() - (strtotime($fetchedAt) ?: 0)) < 120;
-                $doc = ['source' => 'github-releases',
+                $f = self::forge($repo);
+                $doc = ['source' => $f['source'],
                         'fresh' => $justFetched,
                         'url' => ($rel['url'] ?? '') !== ''
                             ? $rel['url']
-                            : 'https://github.com/' . $repo . '/releases/tag/'
+                            : $f['web'] . '/releases/tag/'
                               . rawurlencode((string)($rel['tag'] ?? 'latest')),
                         'fetchedAt' => $fetchedAt, 'text' => $body,
                         'tag' => $rel['tag'] ?? null,

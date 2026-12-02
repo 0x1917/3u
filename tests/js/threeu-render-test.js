@@ -1108,7 +1108,7 @@ eq(false, !!errTitle && errTitle[1].indexOf('Template Authoring Mode') >= 0,
   'and carries no second sentence about Template Authoring Mode');
 eq(true, !!errTitle && errTitle[1].indexOf('Advanced View') >= 0,
   'and where that field lives (Advanced View)');
-eq(true, !!errTitle && errTitle[1].indexOf('GitHub URL') >= 0,
+eq(true, !!errTitle && errTitle[1].indexOf('GitHub or Codeberg URL') >= 0,
   'and what to put in it');
 eq('No source', (/<span class="thu-cl-err"[^>]*>([^<]*)</.exec(c4Row) || [])[1],
   'the chip reads "No source"');
@@ -1864,6 +1864,39 @@ function emptyDialog(clDoc, id, changelog, extra) {
 
   eq(true, known.dlg.indexOf('version pair') < 0,
     'and no answer mentions a version-pair diff');
+  eq(true, known.dlg.indexOf('reads GitHub releases') >= 0,
+    'a GitHub repository is named as GitHub');
+}
+{
+  /* a Codeberg repository is named as Codeberg, never as GitHub */
+  const CB = { repoUrl: 'https://codeberg.org/forgejo/forgejo' };
+  const none = emptyDialog(undefined, 'cb',
+    { source: 'on-demand', cached: true, empty: 'noreleases' }, CB);
+  eq(true, none.dlg.indexOf('reads Codeberg releases') >= 0,
+    'a Codeberg repository that publishes no releases is named as Codeberg');
+  eq(true, none.dlg.indexOf('forgejo/forgejo') >= 0, 'with its owner/repo');
+  const dead = emptyDialog(undefined, 'cb',
+    { source: 'on-demand', cached: true, empty: 'notfound' }, CB);
+  eq(true, dead.dlg.indexOf('The Codeberg repository 3U reads') >= 0,
+    'a dead Codeberg repository is named as Codeberg');
+  const limited = emptyDialog({ text: null, reason: 'ratelimited', forge: 'Codeberg', tokenSet: false,
+      url: null, fetchedAt: '2026-11-12T00:00:00Z' }, 'cb', { source: 'on-demand', cached: false }, CB);
+  eq(true, limited.dlg.indexOf('Codeberg is rate limiting 3U') >= 0,
+    'a Codeberg rate limit names Codeberg');
+  eq(true, limited.dlg.indexOf('GitHub token') < 0 && limited.dlg.indexOf('token') < 0,
+    'and does not send the reader to the GitHub token, which Codeberg never sees');
+  const page3 = boot(undefined, filterDoc([filterRow('cb', Object.assign({
+    registryLink: { host: 'codeberg.org', url: 'https://codeberg.org/forgejo/-/packages/container/forgejo',
+      glyph: 'codeberg', title: 'Codeberg: open the package page' } }, CB))]));
+  page3.bars.containers.view.__handlers.change.call({ value: 'all' });
+  const cbRow = page3.bars.containers.wrap.innerHTML.split('<tr>')
+    .find((r) => r.indexOf('data-tu-id="cb"') >= 0) || '';
+  eq(true, cbRow.indexOf('<i class="fa fa-git"></i>') >= 0,
+    'a Codeberg repository button wears the git glyph, not GitHub\'s');
+  const regBtn = (cbRow.match(/<button[^>]*title="Codeberg: open the package page"[^>]*>([\s\S]*?)<\/button>/) || [])[1] || '';
+  eq(true, regBtn.indexOf('<svg') === 0 && regBtn.indexOf('M11.955.49A12') >= 0,
+    'a Codeberg registry button draws Codeberg\'s mountain mark');
+  eq(true, regBtn.indexOf('fa-cube') < 0, 'not the generic cube');
 }
 
 /* Sensitivity: the filter-option and build-date assertions can fail */
