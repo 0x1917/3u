@@ -1,5 +1,11 @@
 # 3U - Unraid Update Utility
 
+[![Version](https://img.shields.io/github/v/release/0x1917/3u)](https://github.com/0x1917/3u/releases/latest)
+[![Build](https://github.com/0x1917/3u/actions/workflows/build.yml/badge.svg)](https://github.com/0x1917/3u/actions/workflows/build.yml)
+[![Downloads](https://img.shields.io/github/downloads/0x1917/3u/total)](https://github.com/0x1917/3u/releases)
+[![Platform](https://img.shields.io/badge/platform-Unraid%207.0%2B-blue?logo=unraid&logoColor=white)](#install)
+[![License](https://img.shields.io/github/license/0x1917/3u)](https://github.com/0x1917/3u/blob/master/LICENSE)
+
 An Unraid plugin that keeps your plugins and Docker containers up to date. It
 checks on a schedule, shows the release notes, and applies updates
 automatically.
