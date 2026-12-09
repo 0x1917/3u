@@ -71,7 +71,11 @@ deploy_target_is_here() {
   esac
   [ "$user" = "$(id -un)" ] || return 1
   host="$(printf '%s' "$host" | tr '[:upper:]' '[:lower:]')"
-  deploy_local_names | tr '[:upper:]' '[:lower:]' | grep -qxF -- "$host"
+  # collect first: grep -q stops at the first match, and under pipefail the
+  # writers it leaves behind would turn a match into a failure
+  local names
+  names="$(deploy_local_names | tr '[:upper:]' '[:lower:]')"
+  grep -qxF -- "$host" <<< "$names"
 }
 
 # SSH options: never prompt for a password (the servers use key auth only) and
