@@ -9,6 +9,8 @@ tools/*.deb
 *.swp
 *.swo
 *.log
+*.smbdelete*
+*.fuse_hidden*
 .DS_Store
 # Miscellaneous
 .worktrees/
