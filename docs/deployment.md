@@ -35,6 +35,11 @@ export THREEU_DEPLOY_HOST=root@<test-server>
 | `THREEU_DEPLOY_DIR`      | `/usr/local/emhttp/plugins/3u` | Plugin directory; must end in `/plugins/3u` |
 | `THREEU_SSH_BIN`         | `ssh`                          | SSH command, for a wrapper or jump host     |
 | `THREEU_DEPLOY_ENV_FILE` | `<repo>/.deploy.env`           | Alternative config file                     |
+| `THREEU_DEPLOY_LOCAL`    | auto                           | `0` always uses SSH, even for this machine  |
+
+Run on the server itself, the same target works without SSH: when the host is
+this machine (its hostname or one of its addresses) and the user matches, the
+commands run here. An explicit `THREEU_SSH_BIN` turns this off.
 
 ## Options
 

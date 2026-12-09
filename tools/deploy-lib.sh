@@ -39,6 +39,39 @@ deploy_apply_defaults() {
   THREEU_DEPLOY_DIR="${THREEU_DEPLOY_DIR:-$DEFAULT_REMOTE_DIR}"
   THREEU_SSH_BIN="${THREEU_SSH_BIN:-ssh}"
   deploy_build_ssh_opts
+  DEPLOY_LOCAL=0
+  if deploy_target_is_here; then DEPLOY_LOCAL=1; fi
+}
+
+# The names and addresses this machine answers to.
+deploy_local_names() {
+  printf '%s\n' localhost 127.0.0.1 ::1
+  hostname 2>/dev/null || true
+  hostname -s 2>/dev/null || true
+  hostname -f 2>/dev/null || true
+  if command -v ip >/dev/null 2>&1; then
+    ip -o addr show 2>/dev/null | awk '{print $4}' | cut -d/ -f1
+  elif command -v ifconfig >/dev/null 2>&1; then
+    ifconfig 2>/dev/null | awk '$1=="inet" || $1=="inet6" {print $2}' | cut -d% -f1
+  fi
+}
+
+# True when the target is this machine as the current user: the deploy then
+# runs its commands here instead of over SSH, because a server cannot always
+# SSH to itself. An explicit THREEU_SSH_BIN (a wrapper or a jump host) always
+# wins, and THREEU_DEPLOY_LOCAL=0 turns the check off.
+deploy_target_is_here() {
+  [ "${THREEU_DEPLOY_LOCAL:-}" != 0 ] || return 1
+  [ "$THREEU_SSH_BIN" = ssh ] || return 1
+  [ -n "$THREEU_DEPLOY_HOST" ] || return 1
+  local user host
+  case "$THREEU_DEPLOY_HOST" in
+    *@*) user="${THREEU_DEPLOY_HOST%@*}"; host="${THREEU_DEPLOY_HOST##*@}" ;;
+    *)   user="$(id -un)"; host="$THREEU_DEPLOY_HOST" ;;
+  esac
+  [ "$user" = "$(id -un)" ] || return 1
+  host="$(printf '%s' "$host" | tr '[:upper:]' '[:lower:]')"
+  deploy_local_names | tr '[:upper:]' '[:lower:]' | grep -qxF -- "$host"
 }
 
 # SSH options: never prompt for a password (the servers use key auth only) and
@@ -51,9 +84,13 @@ deploy_build_ssh_opts() {
 }
 
 # The remote command is always the last argument, so a wrapper can be dropped
-# in for tests (THREEU_SSH_BIN).
+# in for tests (THREEU_SSH_BIN). A target that is this machine runs it here.
 deploy_ssh() {
-  "$THREEU_SSH_BIN" "${SSH_OPTS[@]}" "$THREEU_DEPLOY_HOST" "$@"
+  if [ "${DEPLOY_LOCAL:-0}" = 1 ]; then
+    bash -c "$*"
+  else
+    "$THREEU_SSH_BIN" "${SSH_OPTS[@]}" "$THREEU_DEPLOY_HOST" "$@"
+  fi
 }
 
 deploy_say()  { printf '%s\n' "$*"; }
@@ -98,6 +135,10 @@ deploy_require_target() {
 
 deploy_connect() {
   deploy_step "connect $THREEU_DEPLOY_HOST"
+  if [ "${DEPLOY_LOCAL:-0}" = 1 ]; then
+    deploy_say "ok — $THREEU_DEPLOY_HOST is this machine: running here, without SSH"
+    return 0
+  fi
   local st=0
   deploy_ssh true || st=$?
   if [ "$st" -ne 0 ]; then

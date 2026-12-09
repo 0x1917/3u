@@ -17,7 +17,7 @@ final class DeployWorkflowTest {
         $base = getenv();
         if (!is_array($base)) $base = [];
         $full = array_merge($base, $env);
-        $full['PATH'] = $base['PATH'] ?? '/usr/local/bin:/usr/bin:/bin';
+        $full['PATH'] = $env['PATH'] ?? $base['PATH'] ?? '/usr/local/bin:/usr/bin:/bin';
         // Never read a developer's own .deploy.env; a case opts in explicitly.
         $full['THREEU_DEPLOY_ENV_FILE'] = $full['THREEU_DEPLOY_ENV_FILE'] ?? '/dev/null';
         $pipelines = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
@@ -169,6 +169,32 @@ final class DeployWorkflowTest {
             if ($want !== md5_file($copy)) $diff[] = "differs $rel";
         }
         T::eq([], $diff, 'every payload file reached the server byte for byte at its install path');
+        threeu_rrmdir($dir);
+        threeu_rrmdir($base);
+    }
+
+    /** A target that is this machine deploys here: ssh is never run, so a server need not SSH to itself. */
+    public static function testATargetOnThisMachineDeploysWithoutSsh(): void {
+        $dir = threeu_tmpdir('deploy-local');
+        mkdir("$dir/bin");
+        file_put_contents("$dir/bin/ssh", "#!/bin/sh\necho ssh-was-called >&2\nexit 255\n");
+        chmod("$dir/bin/ssh", 0755);
+        $base = self::remoteBase('deploy-local-remote');
+        $remote = $base . '/usr/local/emhttp/plugins/3u';
+        mkdir($remote, 0777, true);
+        $user = trim((string)shell_exec('id -un'));
+        $env = ['THREEU_DEPLOY_HOST' => "$user@localhost", 'THREEU_SSH_BIN' => '',
+                'THREEU_DEPLOY_DIR' => $remote, 'PATH' => "$dir/bin:" . (getenv('PATH') ?: '/usr/bin:/bin')];
+        [$code, $out, $err] = self::run(['bash', 'tools/deploy.sh'], $env);
+        T::eq(0, $code, 'a deploy to this machine exits 0: ' . $out . $err);
+        T::ok(!str_contains($err, 'ssh-was-called'), 'ssh is never run for this machine');
+        T::ok(str_contains($out, 'without SSH'), 'the connect step says it runs here');
+        T::ok(is_file("$remote/api.php"), 'the payload lands in the target directory');
+        [$code, , $err] = self::run(['bash', 'tools/deploy.sh'], ['THREEU_DEPLOY_LOCAL' => '0'] + $env);
+        T::eq(3, $code, 'THREEU_DEPLOY_LOCAL=0 goes through ssh');
+        T::ok(str_contains($err, 'ssh-was-called'), 'and ssh is the one run');
+        [$code, , $err] = self::run(['bash', 'tools/deploy.sh'], ['THREEU_DEPLOY_HOST' => 'nobody-else@localhost'] + $env);
+        T::eq(3, $code, 'another user on this machine goes through ssh');
         threeu_rrmdir($dir);
         threeu_rrmdir($base);
     }
