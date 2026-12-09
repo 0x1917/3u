@@ -1,7 +1,7 @@
 <?xml version="1.0" standalone="yes"?>
 <!DOCTYPE PLUGIN [
 <!ENTITY name "3u">
-<!ENTITY version "2026.12.01">
+<!ENTITY version "2026.12.09">
 <!ENTITY author "0x1917">
 <!ENTITY sha256 "0000000000000000000000000000000000000000000000000000000000000000">
 <!ENTITY launch "Settings/ThreeU">
@@ -19,6 +19,8 @@
         min="7.0.0">
 
   <CHANGES>
+###2026.12.09
+- Read Codeberg as an image registry and as a release-notes source
 ###2026.12.01
 - Add toggle to prevent auto-updates for major releases
 ###2026.11.30
