@@ -137,14 +137,15 @@ by hand with its build run ID.
 
 ## Community Applications
 
-| File             | What it is                                                                     |
-| ---------------- | ------------------------------------------------------------------------------ |
-| `ca_profile.xml` | The repository profile: `<CommunityApplications>` with a non-empty `<Profile>` |
-| `3u.xml`         | The plugin entry: `<Plugin>`, with the same `PluginURL` and author as `3u.plg` |
+| File               | What it is                                                                     |
+| ------------------ | ------------------------------------------------------------------------------ |
+| `ca_profile.xml`   | The repository profile: `<CommunityApplications>` with a non-empty `<Profile>` |
+| `templates/3u.xml` | The plugin entry: `<Plugin>`, with the same `PluginURL` and author as `3u.plg` |
 
-The submission scan reads every XML file in the repository, so test fixtures
-are `.txt`, and no XML file may carry placeholder text. `CaTemplateTest`
-enforces both.
+The submission scan reads the profile from the repository root but picks app
+templates up only from `templates/`: an entry anywhere else is ignored, and the
+repository shows as approved with no apps. Test fixtures are `.txt`, and no XML
+file may carry placeholder text. `CaTemplateTest` enforces all three.
 
 ## Testing on a server
 
