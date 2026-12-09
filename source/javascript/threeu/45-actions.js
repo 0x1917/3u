@@ -259,8 +259,17 @@
         if (btn.childNodes[ci].nodeType === 3) { btn.childNodes[ci].nodeValue = text; break; }
       }
     }
-    if (enabled) { btn.removeAttribute('disabled'); }
-    else { btn.setAttribute('disabled', 'disabled'); }
+    /* .thu-btn fades its fill and border (for hover); flipping disabled under
+       that fade painted the button half disabled for 150ms as it appeared, so
+       the flip lands with transitions off and a reflow commits it first */
+    var was = btn.getAttribute('disabled') === null;
+    if (was !== enabled) {
+      btn.style.transition = 'none';
+      if (enabled) { btn.removeAttribute('disabled'); }
+      else { btn.setAttribute('disabled', 'disabled'); }
+      void btn.offsetWidth;
+      btn.style.transition = '';
+    }
     btn.setAttribute('title', title);
   }
 

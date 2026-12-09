@@ -72,7 +72,7 @@ function stubEl() {
     checked: false, _classes: {}, _handlers: {},
     getElementsByClassName(cls) { return this._classes[cls] || []; },
     getElementsByTagName() { return []; },
-    setAttribute() {}, removeAttribute() {}, insertBefore() {}, appendChild() {},
+    setAttribute() {}, removeAttribute() {}, getAttribute() { return null; }, insertBefore() {}, appendChild() {},
     querySelector() { return null; }, get firstChild() { return null; }, remove() {}
   };
 }
