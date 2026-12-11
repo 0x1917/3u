@@ -71,6 +71,13 @@ final class NotifyTest {
      * command is ticketless (no -x), so the notify script's per-event archive
      * file cannot swallow the second click.
      */
+    /** The suite itself must never send a real notification, even on a server. */
+    public static function testTheSuiteNeverReachesTheRealNotifyScript(): void {
+        $script = threeu_paths()['notifyScript'];
+        T::ok($script !== self::SCRIPT, "tests run with the notify script redirected: $script");
+        T::ok(!is_file($script), 'and the redirect target does not exist, as on CI');
+    }
+
     public static function testTestNotificationAlwaysLands(): void {
         $log = self::log();
         $notify = self::notify($log);

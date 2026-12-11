@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <CommunityApplications>
-  <Profile>Repository for 3U (Unraid Update Utility), a plugin that updates Unraid plugins and Docker containers. Source code, releases, and issue tracking live here.</Profile>
-  <Icon>https://raw.githubusercontent.com/0x1917/3u/master/assets/icons/3u-icon-256.png</Icon>
-  <WebPage>https://github.com/0x1917/3u</WebPage>
+  <Profile>Repository for Unraid Update Utility (3U), a plugin that updates Unraid plugins and Docker containers.</Profile>
+  <Icon>https://raw.githubusercontent.com/0x1917/unraid-templates/main/icon.png</Icon>
+  <WebPage>https://github.com/0x1917/</WebPage>
   <DonateLink>https://buymeacoffee.com/0x1917</DonateLink>
   <DonateText>Appreciate my work? Show your support.</DonateText>
 </CommunityApplications>

@@ -6,7 +6,7 @@
  */
 
 // env overrides let the off-box tests drive the real runner against a scratch tree
-if (!defined('THREEU_VERSION'))       define('THREEU_VERSION', '2026.12.09');
+if (!defined('THREEU_VERSION'))       define('THREEU_VERSION', '2026.12.11');
 if (!defined('THREEU_PLUGIN_DIR'))    define('THREEU_PLUGIN_DIR', getenv('THREEU_PLUGIN_DIR') ?: '/usr/local/emhttp/plugins/3u');
 if (!defined('THREEU_STATE_DIR'))     define('THREEU_STATE_DIR', getenv('THREEU_STATE_DIR') ?: '/usr/local/emhttp/state/plugins/3u');
 if (!defined('THREEU_FLASH_DIR'))     define('THREEU_FLASH_DIR', getenv('THREEU_FLASH_DIR') ?: '/boot/config/plugins/3u');
@@ -51,7 +51,9 @@ function threeu_paths(array $overrides = []): array {
         // Community Applications' own update check (Apps > Settings), run on every Apps tab visit
         'caAppsPlugin'  => '/var/log/plugins/community.applications.plg',
         'caAppsCfg'     => '/boot/config/plugins/community.applications/community.applications.cfg',
-        'notifyScript'  => '/usr/local/emhttp/plugins/dynamix/scripts/notify',
+        // the tests point this away (tests/run.php), or every failure a test provokes
+        // on an Unraid box lands as a real notification
+        'notifyScript'  => getenv('THREEU_NOTIFY_SCRIPT') ?: '/usr/local/emhttp/plugins/dynamix/scripts/notify',
         'updateCron'    => '/usr/local/sbin/update_cron',
         // OS primitives: reuse, never reimplement
         'pluginCli'     => getenv('THREEU_PLUGIN_CLI') ?: '/usr/local/emhttp/plugins/dynamix.plugin.manager/scripts/plugin',

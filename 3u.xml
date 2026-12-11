@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin>
+  <Name>3U - Unraid Update Utility</Name>
+  <PluginURL>https://github.com/0x1917/3u/releases/latest/download/3u.plg</PluginURL>
+  <PluginAuthor>0x1917</PluginAuthor>
+  <Support>https://forums.unraid.net/topic/201583-plugin-3u-unraid-update-utility/</Support>
+  <Project>https://github.com/0x1917/3u</Project>
+  <ReadMe>https://raw.githubusercontent.com/0x1917/3u/master/README.md</ReadMe>
+  <Icon>https://raw.githubusercontent.com/0x1917/3u/master/assets/icons/3u-icon-256.png</Icon>
+  <Overview>Keeps your Unraid plugins and Docker containers up to date. 3U checks for updates on a schedule and lists every plugin and container on one page, with the changelog, the installed version, the available version, and how long the update has been out.[br][br]Update a single item, a selection, or everything at once. Automatic updates are optional and come with a configurable minimum release age so new versions have time to settle first.[br][br]Updates run through Unraid's own plugin and container tools, the same ones the webGUI uses.</Overview>
+  <Category>Tools:Utilities</Category>
+  <License>AGPL-3.0</License>
+  <DonateLink>https://buymeacoffee.com/0x1917</DonateLink>
+  <DonateText>Appreciate my work? Show your support.</DonateText>
+</Plugin>

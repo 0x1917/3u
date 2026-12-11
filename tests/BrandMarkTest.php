@@ -1,28 +1,27 @@
 <?php
 /**
- * BrandMarkTest: the mark is set on a 30-degree diagonal and is the one logo
- * across the plugin.
+ * BrandMarkTest: the mark stands upright and is the one logo across the plugin.
  *
  * Two things are pinned here that the asset lint cannot see:
  *
- *   1. the mark master carries the tilt: a pure rotation, 30 degrees
- *      counter-clockwise about the canvas centre. If the master were re-tilted
- *      or re-drawn upright the change would pass silently, because the
- *      rasters are exports and the lint only looks at their size and colour.
+ *   1. the mark master is upright: the painted artwork carries no rotation.
+ *      If the master were tilted again the change would pass silently,
+ *      because the rasters are exports and the lint only looks at their size
+ *      and colour.
  *   2. the settings tab opens on the same brand lockup as the landing panel:
  *      the landing page's own `threeu-brand` / `thu-logo` treatment, above the
  *      container the form module repaints.
  *
- * The transform is read as a matrix rather than as a string so a master that
- * reaches the same rotation through a different (equivalent) transform list
- * still passes; only the geometry is the contract.
+ * Any transform is read as a matrix rather than as a string, so a master that
+ * scales or moves the artwork without rotating it still passes; only the
+ * geometry is the contract.
  */
 final class BrandMarkTest {
     /** The mark master. */
     private const MASTER = '3u-icon.svg';
 
-    /** The tilt: 30 degrees counter-clockwise, so -30 in SVG's y-down space. */
-    private const ANGLE = -30.0;
+    /** Upright: no rotation. */
+    private const ANGLE = 0.0;
 
     private static function brandDir(): string {
         return dirname(__DIR__) . '/assets/icons';
@@ -76,14 +75,14 @@ final class BrandMarkTest {
         ];
     }
 
-    /** The transform that carries the master's <image> (the painted artwork). */
-    private static function tiltOf(string $file): array {
+    /** The transform that carries the master's artwork: its first <path> or <image>. */
+    private static function transformOf(string $file): array {
         $svg = (string)file_get_contents(self::brandDir() . '/' . $file);
-        // the image element, and every <g> opened before it
-        $pos = strpos($svg, '<image');
-        if ($pos === false) {
+        // the artwork element, and every <g> opened before it
+        if (!preg_match('/<(path|image)\b/', $svg, $hit, PREG_OFFSET_CAPTURE)) {
             return [];
         }
+        $pos = $hit[0][1];
         preg_match_all('/<g\s+transform="([^"]*)"/', substr($svg, 0, $pos), $groups);
         $m = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
         foreach ($groups[1] as $attr) {
@@ -92,10 +91,10 @@ final class BrandMarkTest {
         return $m;
     }
 
-    public static function testTheMarkMasterIsTiltedOnTheDiagonal(): void {
+    public static function testTheMarkMasterIsUpright(): void {
         $file = self::MASTER;
-        $m = self::tiltOf($file);
-        T::ok($m !== [], "{$file}: the painted artwork sits in a <g transform> group");
+        $m = self::transformOf($file);
+        T::ok($m !== [], "{$file}: the master paints its artwork with a <path> or an <image>");
         if ($m === []) {
             return;
         }
@@ -103,10 +102,10 @@ final class BrandMarkTest {
         $sx = hypot($a, $b);
         $sy = hypot($c, $d);
         T::ok(abs($sx - $sy) < 1e-6 && abs($a * $c + $b * $d) < 1e-6,
-            "{$file}: the transform is a rotation (no stretch, no shear)");
+            "{$file}: the artwork is not stretched or sheared");
         $angle = rad2deg(atan2($b, $a));
         T::ok(abs($angle - self::ANGLE) < 0.01,
-            "{$file}: the mark is tilted 30 degrees counter-clockwise (got {$angle})");
+            "{$file}: the mark is upright, not rotated (got {$angle} degrees)");
     }
 
     // The settings tab

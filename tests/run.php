@@ -12,6 +12,11 @@
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
 $ROOT = dirname(__DIR__);
+// Tests never reach the real notify script. Run on an Unraid server, a test that
+// provokes a failed check would otherwise send a real "3U: Failure" notice. A
+// path that does not exist behaves as CI does, where the script is absent;
+// child processes (the runner tests) inherit it.
+putenv('THREEU_NOTIFY_SCRIPT=' . sys_get_temp_dir() . '/3u-tests-no-notify-script');
 $INC = $ROOT . '/source/include';
 require_once $INC . '/helpers.php';
 require_once $INC . '/Version.php';

@@ -14,11 +14,13 @@
         version="&version;"
         launch="&launch;"
         pluginURL="&pluginURL;"
-        support="https://github.com/&github;/issues"
+        support="https://forums.unraid.net/topic/201583-plugin-3u-unraid-update-utility/"
         icon="3u.png"
         min="7.0.0">
 
   <CHANGES>
+###2026.12.11
+- Update icon and repo details
 ###2026.12.09
 - Read Codeberg as an image registry and as a release-notes source
 ###2026.12.01
