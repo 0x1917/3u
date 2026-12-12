@@ -231,12 +231,19 @@ final class Changelog {
 
     // Sources
 
+    /** A document fetched during THIS request: the dialog prints "fetched just
+     *  now" instead of a clock time, for a plugin or a container alike. */
+    private static function fetchedJustNow(string $fetchedAt): bool {
+        return (time() - (strtotime($fetchedAt) ?: 0)) < 120;
+    }
+
     /** <CHANGES> of the staged .plg, refetched to /tmp/plugins when /tmp was cleaned. Cached 24 h. */
     public function forPlugin(string $plgId, ?string $pluginURL): ?array {
         $key = "plg:{$plgId}";
         $hit = $this->cacheGet($key);
         if ($hit !== null) {
             return ['source' => 'plg-changes', 'url' => $hit['url'] ?? null,
+                    'fresh' => self::fetchedJustNow((string)$hit['fetchedAt']),
                     'fetchedAt' => $hit['fetchedAt'], 'text' => $hit['text'] ?? null];
         }
         $staged = rtrim($this->paths['tmpPlugins'], '/') . '/' . $plgId;
@@ -256,6 +263,7 @@ final class Changelog {
                   'source' => 'plg-changes', 'url' => $pluginURL, 'text' => $attrs['changes']];
         $this->cachePut($key, $entry);
         return ['source' => 'plg-changes', 'url' => $pluginURL,
+                'fresh' => self::fetchedJustNow($entry['fetchedAt']),
                 'fetchedAt' => $entry['fetchedAt'], 'text' => $attrs['changes']];
     }
 
@@ -883,7 +891,7 @@ final class Changelog {
                 $fetchedAt = (string)($rel['fetchedAt'] ?? '');
                 if ($fetchedAt === '') { $fetchedAt = $this->lastListAt; }
                 if ($fetchedAt === '') { $fetchedAt = threeu_now_iso(); }
-                $justFetched = (time() - (strtotime($fetchedAt) ?: 0)) < 120;
+                $justFetched = self::fetchedJustNow($fetchedAt);
                 $f = self::forge($repo);
                 $doc = ['source' => $f['source'],
                         'fresh' => $justFetched,

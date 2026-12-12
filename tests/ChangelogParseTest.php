@@ -570,6 +570,21 @@ final class ChangelogParseTest {
         T::ok(is_file($dir . '/tmp-plugins/user.scripts.plg'), 'staged into /tmp/plugins convention');
         T::eq('plg-changes', $doc['source'], 'source plg-changes');
         T::ok(str_contains($doc['text'], '###2026.09.21'), 'full multi-release text cached+delivered');
+        /* the dialog dates the document exactly as it dates a container's: a
+           document fetched during the request is "fetched just now", and an
+           older cache entry is a date. Both forPlugin returns carry `fresh`. */
+        T::eq(true, $doc['fresh'], 'a document fetched during the request carries fresh');
+        $cacheFile = $dir . '/cache.json';
+        $cache = threeu_json_read($cacheFile);
+        $cache['plg:user.scripts.plg']['fetchedAt'] = date('c', time() - 600);
+        threeu_json_write($cacheFile, $cache);
+        // a fresh instance reads the aged entry; any fetch here is a bug
+        $caged = new Changelog(['cacheFile' => $cacheFile, 'stateDir' => $dir,
+                                'tmpPlugins' => $dir . '/tmp-plugins'],
+            fn (string $url) => ['body' => 'UNEXPECTED FETCH ' . $url, 'code' => 500]);
+        $aged = $caged->forPlugin('user.scripts.plg', $plgUrl);
+        T::eq(false, $aged['fresh'], 'a 10-minute-old cache entry answers with a date, never "just now"');
+        T::ok(str_contains((string)$aged['text'], '###2026.09.21'), 'and still serves the cached text');
         // plugin without pluginURL and no staged copy → null
         $c2 = self::changelog();
         T::eq(null, $c2->forPlugin('nvme.standby.plg', null), 'no pluginURL → no changelog');
