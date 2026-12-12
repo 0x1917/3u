@@ -78,7 +78,7 @@
   function filterReason(row) {
     /* display only: the age-held pill reads the same on both tabs */
     if (row.heldReason === 'age') { return pill('tooNew'); }
-    if (row.heldReason === 'major') { return pill('majorHeld'); }
+    /* a major-held row keeps a status pill; the major chip rides beside it */
     return pill('notOffered');
   }
 
@@ -128,9 +128,8 @@
     var errWhy = row.error ? errorExplain(row) : null;
     /* no template: nothing was checked, so no status, and the pill says why */
     var noTpl = type === 'containers' && row.warning === 'template-missing';
-    /* a new major version always wears the major pill; only pending depends on age */
+    /* a new major version always wears the major chip beside its status pill */
     var major = row.available && !errWhy && !noTpl && (row.majorBump || row.heldReason === 'major');
-    var majorShown = false;
     if (errWhy) {
       out += errorPill(errWhy);
     } else if (noTpl) {
@@ -138,10 +137,6 @@
     } else if (row.available && !row.ignored && row.heldReason === 'age') {
       /* an offered update the automatic phase waits on: a wait, never a refusal */
       out += pill('tooNew');
-    } else if (major) {
-      /* the major pill stands in for "update available" */
-      out += pill(!row.ignored && row.heldReason === 'major' ? 'majorHeld' : 'major');
-      majorShown = true;
     } else if (row.available && (row.flagged || row.ignored)) {
       /* ignoring takes an item out of the update list, not out of "upstream is newer" */
       out += pill('update');
@@ -155,9 +150,10 @@
     } else {
       out += pill('upToDate');
     }
-    /* beside pending, a young major release still says it is a major version */
-    if (major && !majorShown) {
-      out += ' ' + pill('major');
+    /* the major chip rides BESIDE the status pill, additive like the pinned
+       chip: a major bump never takes "update available" or "pending" away */
+    if (major) {
+      out += ' ' + pill(!row.ignored && row.heldReason === 'major' ? 'majorHeld' : 'major');
     }
     /* the ignore pill is additive; an ignored row loses the age pill */
     if (row.ignored) {

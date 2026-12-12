@@ -71,7 +71,7 @@ container: id, name, image, tag, registry, running, manager, hasTemplate, webui,
 | `available`                   | Upstream is newer                                                                                                                                       |
 | `flagged`                     | The update is on offer: `available` and not `ignored`                                                                                                   |
 | `ignored`                     | On its scope's ignore list. The row keeps `available` and its versions                                                                                  |
-| `majorBump`                   | The update is a new semver major version (shown as the `major` pill, held or not)                                                                       |
+| `majorBump`                   | The update is a new semver major version (wears the `major` chip beside its status pill, held or not)                                                  |
 | `heldReason`                  | `age`: the automatic phase waits for the minimum release age; `major`: a semver major bump while `autoUpdate.skipMajor` is on. Does not clear `flagged` |
 | `autoEligible`                | The automatic phase would apply this update                                                                                                             |
 | `actionable`                  | The row has an update path                                                                                                                              |

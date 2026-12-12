@@ -1408,8 +1408,8 @@ STATUS.plugins.push(
   { id: 'nourl.plg', name: 'nourl', installedVersion: '2.0.0', upstreamVersion: null,
     available: false, flagged: false, actionable: true, error: null,
     warning: 'no-pluginURL', ageDays: null, icon: null },
-  /* A major bump (the backend's majorBump) wears the major pill; a minor or
-     patch bump wears the plain update pill */
+  /* A major bump (the backend's majorBump) wears the major chip BESIDE its
+     status pill; a minor or patch bump wears the plain update pill alone */
   { id: 'maj.plg', name: 'maj', installedVersion: '1.2.3', upstreamVersion: '2.0.0',
     available: true, flagged: true, actionable: true, error: null, ageDays: 5, majorBump: true },
   { id: 'pat.plg', name: 'pat', installedVersion: '1.2.3', upstreamVersion: '1.2.4',
@@ -1477,16 +1477,23 @@ eq(true, statusCellOf(contHtml, 'held1').indexOf('thu-chip-pending') >= 0,
   'the pending pill wears its own colour family (orange)');
 eq(true, statusCellOf(contHtml, 'major1').indexOf('>major</span>') >= 0,
   'a major bump held by "Skip major versions" reads "major"');
+eq(true, statusCellOf(contHtml, 'major1').indexOf('>update available</span>') >= 0,
+  'and still wears its status pill: the major chip never stands in for "update available"');
+eq(1, (statusCellOf(contHtml, 'major1').match(/>major<\/span>/g) || []).length,
+  'exactly one major chip, beside the status pill');
 eq(true, statusCellOf(plugHtml, 'maj.plg').indexOf('>major</span>') >= 0
   && statusCellOf(plugHtml, 'maj.plg').indexOf('thu-chip-major') >= 0,
   'every major version update wears the teal major pill, held or not');
+eq(true, statusCellOf(plugHtml, 'maj.plg').indexOf('>update available</span>') >= 0,
+  'and the plain update pill beside it, exactly as a non-major update wears');
 eq(true, statusCellOf(plugHtml, 'pat.plg').indexOf('>update available</span>') >= 0,
   'a patch bump keeps the plain update pill');
 eq(true, statusCellOf(contHtml, 'majyoung').indexOf('>major</span>') >= 0
   && statusCellOf(contHtml, 'majyoung').indexOf('>pending</span>') >= 0,
   'a major update the release age still holds wears both: pending for the age, major regardless of it');
-eq(true, statusCellOf(contHtml, 'majunign').indexOf('>major</span>') >= 0,
-  'un-ignoring a major update keeps the major pill, before and after the backend catches up');
+eq(true, statusCellOf(contHtml, 'majunign').indexOf('>major</span>') >= 0
+  && statusCellOf(contHtml, 'majunign').indexOf('>pending</span>') >= 0,
+  'un-ignoring a major update keeps the major chip and the pending pill, before and after the backend catches up');
 eq(true, statusCellOf(contHtml, 'major1').indexOf('thu-chip-major') >= 0,
   'in the major family, held or not');
 eq(true, statusCellOf(contHtml, 'nodig').indexOf('>error</span>') >= 0,
