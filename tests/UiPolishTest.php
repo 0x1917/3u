@@ -350,10 +350,11 @@ final class UiPolishTest {
             'and its padding is 4px 3px, under the form input 6px 10px');
         T::ok(preg_match('/font-size:\s*13px/', $box) === 1, 'at 13px type');
         $map = (string)self::rule($css, '.thu-cronmap');
-        T::ok(preg_match('/gap:\s*10px/', $map) === 1, 'the five sit 10px apart');
+        T::ok(preg_match('/gap:\s*6px/', $map) === 1,
+            'the five sit 6px apart, so five dropdown-width boxes hold one row in the field');
         $field = (string)self::rule($css, '.thu-cronfield');
-        T::ok(preg_match('/width:\s*7\.5ch/', $field) === 1,
-            'each column is one box wide, so a caption cannot widen the gap between boxes');
+        T::ok(preg_match('/width:\s*84px/', $field) === 1,
+            'each column is one dropdown-width box, so a caption cannot widen the gap between boxes');
         $label = (string)self::rule($css, '.thu-cronlabel');
         T::ok(preg_match('/font-size:\s*11px/', $label) === 1,
             'and the field names read under them at 11px');
@@ -361,18 +362,86 @@ final class UiPolishTest {
             'on one line, so a caption never wraps the column');
     }
 
-    /** The release-age day boxes are slim, like the cron boxes. */
-    public static function testTheReleaseAgeBoxesAreSlim(): void {
+    /** The release-age day boxes carry the cron boxes' box: one input scale
+     *  for the panel's small boxes, so the two rows read as one family. A
+     *  value that drifts on either side breaks the identity. */
+    public static function testTheReleaseAgeBoxesMatchTheCronBoxes(): void {
         $css = self::source('sheets/threeu.css');
+        $cron = (string)self::rule($css, '.threeu-settings input.thu-croninput');
         $box = (string)self::rule($css, '.threeu-settings input.thu-narrow');
         T::ok($box !== '', 'the day box has a rule, scoped above the form input rule');
-        T::ok(preg_match('/width:\s*7ch/', $box) === 1, 'it is 7ch wide, not a 130px cap');
-        T::ok(preg_match('/padding:\s*2px\s+3px/', $box) === 1, 'its padding matches the cron boxes');
-        T::ok(preg_match('/font-size:\s*11px/', $box) === 1, 'at the same 11px type');
-        T::ok(preg_match('/text-align:\s*center/', $box) === 1, 'with the number centred');
+        $decl = function (string $rule, string $prop): ?string {
+            return preg_match('/^\s*' . preg_quote($prop, '/') . ':\s*([^;]+);/m', $rule, $m) === 1
+                ? trim($m[1]) : null;
+        };
+        foreach (['padding', 'text-align', 'font-family', 'font-size', 'line-height', 'border-radius'] as $prop) {
+            T::eq($decl($cron, $prop), $decl($box, $prop),
+                "the day box matches the cron boxes' $prop");
+        }
+        T::ok(preg_match('/width:\s*84px/', $box) === 1,
+            'and its width is the Schedule row\'s shared box width, not a 130px cap');
         $js = self::source('javascript/threeu-settings.js');
         T::eq(2, substr_count($js, 'class="thu-narrow"'),
             'exactly the two release-age fields use it');
+    }
+
+    /** The Schedule row's controls share ONE width: the Frequency dropdown,
+     *  the five cron boxes and the release-age day boxes all carry the same
+     *  literal, so the rows read as one family. A ch literal would resolve
+     *  against three different fonts and could never be equal. */
+    public static function testTheScheduleControlsShareOneWidth(): void {
+        $css = self::source('sheets/threeu.css');
+        $w = function (string $sel) use ($css): ?string {
+            $rule = (string)self::rule($css, $sel);
+            return preg_match('/^\s*width:\s*([^;]+);/m', $rule, $m) === 1 ? trim($m[1]) : null;
+        };
+        $field = $w('.thu-cronfield');
+        T::ok($field !== null && $field !== '', 'the cron column carries the width');
+        T::ok(preg_match('/^\d+px$/', (string)$field) === 1,
+            'and it is one px literal, shared verbatim');
+        T::eq($field, $w('.threeu-settings select.thu-inline'),
+            'the Frequency dropdown measures the same');
+        T::eq($field, $w('.threeu-settings input.thu-narrow'),
+            'and the release-age day boxes with it');
+    }
+
+    /** Every dropdown in the plugin carries the cron boxes' corners: the
+     *  Views filter on both tabs and the Frequency dropdown in Settings.
+     *  "Same corner angles" is the same `border-radius` declaration as the
+     *  cron box rule, whatever the radius token resolves to. */
+    public static function testEveryDropdownCarriesTheCronBoxesCorners(): void {
+        $css = self::source('sheets/threeu.css');
+        $r = function (string $sel) use ($css): ?string {
+            $rule = (string)self::rule($css, $sel);
+            return preg_match('/^\s*border-radius:\s*([^;]+);/m', $rule, $m) === 1 ? trim($m[1]) : null;
+        };
+        $cron = $r('.threeu-settings input.thu-croninput');
+        T::ok($cron !== null && $cron !== '', 'the cron box declares its corners');
+        T::eq($cron, $r('.thu-view'),
+            'the Views filter dropdown rounds like a cron box');
+        T::eq($cron, $r('.threeu-settings select.thu-inline'),
+            'and the Frequency dropdown with it');
+    }
+
+    /** The webGUI's select rule draws its dropdown indicator with background
+     *  gradients. A plugin `background` shorthand wipes the indicator and the
+     *  control reads as a text box, so the generic input rule must use the
+     *  `background-color` longhand and the select keeps a clear indicator
+     *  gutter. */
+    public static function testTheSettingsSelectKeepsItsDropdownIndicator(): void {
+        $css = self::source('sheets/threeu.css');
+        T::ok(preg_match('/\.threeu-settings input\[type="text"\],[^{]*\{([^}]*)\}/', $css, $m) === 1,
+            'the panel has its generic input rule');
+        T::ok(preg_match('/background-color:\s*var\(--tu-panel-2\)/', $m[1]) === 1,
+            'the panel fill is the longhand');
+        T::ok(preg_match('/^\s*background:/m', $m[1]) !== 1,
+            'never the shorthand, which would wipe the indicator the webGUI draws');
+        $sel = (string)self::rule($css, '.threeu-settings select.thu-inline');
+        T::ok($sel !== '', 'the Frequency select has a rule of its own');
+        T::ok(preg_match('/padding-right:\s*(\d+)px/', $sel, $p) === 1 && (int)$p[1] >= 16,
+            'with a right gutter that keeps text off the indicator');
+        T::ok(preg_match('/cursor:\s*pointer/', $sel) === 1,
+            'and the hand cursor every dropdown carries');
     }
 
     /** The remove-token checkbox sits UNDER the token field, on its own line. */
@@ -400,8 +469,8 @@ final class UiPolishTest {
             'the box and "day(s)" are one flex line, not two inline boxes');
         T::ok(preg_match('/align-items:\s*center/', $rule) === 1,
             'and they share one centre line, so the unit is not 2px off the box');
-        T::ok(preg_match('/padding-top:\s*6px/', $rule) === 1,
-            '6px matches the checkbox rows, so every control starts its line at one height');
+        T::ok(preg_match('/padding-top:\s*2px/', $rule) === 1,
+            '2px centres the cron-scale box on the key text line and the checkbox rows beside it');
         $js = self::source('javascript/threeu-settings.js');
         T::eq(2, substr_count($js, 'class="thu-days"'),
             'both release-age rows use it, and nothing else does');
