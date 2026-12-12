@@ -1,7 +1,7 @@
 <?xml version="1.0" standalone="yes"?>
 <!DOCTYPE PLUGIN [
 <!ENTITY name "3u">
-<!ENTITY version "2026.12.11">
+<!ENTITY version "2026.12.12">
 <!ENTITY author "0x1917">
 <!ENTITY sha256 "0000000000000000000000000000000000000000000000000000000000000000">
 <!ENTITY launch "Settings/ThreeU">
@@ -19,6 +19,10 @@
         min="7.0.0">
 
   <CHANGES>
+###2026.12.12
+- Fix UI inconsistencies
+- Fix inconsistency in a plugin's changelog display
+- Fix bug that prevented status pill from being displayed on major-bump releases
 ###2026.12.11
 - Update icon and repo details
 ###2026.12.09
