@@ -1003,11 +1003,12 @@ pre.threeu-changelog a:hover,
   color: var(--tu-accent);
 }
 
-/* the key cell is capped, so the value sits close to its key */
+/* the key cell is capped, and the column gap is two spaces and a half: the
+   value clears its key enough that the eye pairs them without crowding */
 .thu-grid {
   display: grid;
   grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
-  gap: calc(1.25 * var(--tu-space)) calc(1.5 * var(--tu-space));
+  gap: calc(1.25 * var(--tu-space)) calc(2.5 * var(--tu-space));
   align-items: start;
 }
 
@@ -1056,6 +1057,7 @@ pre.threeu-changelog a:hover,
 
 .threeu-settings input[type="text"],
 .threeu-settings input[type="number"],
+.threeu-settings input[type="password"],
 .threeu-settings select {
   /* the longhand, never the `background` shorthand: the webGUI's select rule
      draws its dropdown indicator with background gradients, and a shorthand
@@ -1070,8 +1072,8 @@ pre.threeu-changelog a:hover,
 }
 
 .threeu-settings select.thu-inline {
-  /* the Schedule row's shared box width: the five cron boxes and the day boxes
-     carry the same literal, so the row's controls all measure alike */
+  /* the Schedule row's shared box width: the dropdown and the five cron
+     boxes carry the same literal, so the row's controls measure alike */
   width: 84px;
   /* the indicator sits over the right edge; keep its gutter clear of text */
   padding-right: 17px;
@@ -1081,11 +1083,11 @@ pre.threeu-changelog a:hover,
 }
 /* the release-age day boxes carry the cron boxes' box exactly: one input
    scale for the panel's small boxes, so the two rows read as one family.
-   The width is the Schedule row's shared box width (the dropdown's own),
-   a px literal because a ch resolves against the element's own font and the
-   three controls use three fonts. */
+   The width fits the entry's expected values — three digits, 365 days — in
+   the box's OWN mono font (a ch resolves against the element's font), so the
+   box is as small as its maximum instead of as wide as the Schedule row. */
 .threeu-settings input.thu-narrow {
-  width: 84px;
+  width: 4.5ch;
   max-width: none;
   padding: 4px 3px;
   text-align: center;

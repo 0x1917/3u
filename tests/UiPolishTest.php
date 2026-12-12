@@ -378,17 +378,18 @@ final class UiPolishTest {
             T::eq($decl($cron, $prop), $decl($box, $prop),
                 "the day box matches the cron boxes' $prop");
         }
-        T::ok(preg_match('/width:\s*84px/', $box) === 1,
-            'and its width is the Schedule row\'s shared box width, not a 130px cap');
+        T::ok(preg_match('/width:\s*4\.5ch/', $box) === 1,
+            'and its width fits three digits, the entry\'s expected maximum');
         $js = self::source('javascript/threeu-settings.js');
         T::eq(2, substr_count($js, 'class="thu-narrow"'),
             'exactly the two release-age fields use it');
     }
 
-    /** The Schedule row's controls share ONE width: the Frequency dropdown,
-     *  the five cron boxes and the release-age day boxes all carry the same
-     *  literal, so the rows read as one family. A ch literal would resolve
-     *  against three different fonts and could never be equal. */
+    /** The Schedule row's controls share ONE width: the Frequency dropdown and
+     *  the five cron boxes carry the same literal, so the row reads as one
+     *  family. A ch literal would resolve against two different fonts and
+     *  could never be equal. (The day boxes match the box, not the width:
+     *  they size to their values instead.) */
     public static function testTheScheduleControlsShareOneWidth(): void {
         $css = self::source('sheets/threeu.css');
         $w = function (string $sel) use ($css): ?string {
@@ -401,8 +402,6 @@ final class UiPolishTest {
             'and it is one px literal, shared verbatim');
         T::eq($field, $w('.threeu-settings select.thu-inline'),
             'the Frequency dropdown measures the same');
-        T::eq($field, $w('.threeu-settings input.thu-narrow'),
-            'and the release-age day boxes with it');
     }
 
     /** Every dropdown in the plugin carries the cron boxes' corners: the

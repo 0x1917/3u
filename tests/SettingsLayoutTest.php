@@ -39,8 +39,8 @@ final class SettingsLayoutTest {
         $css = (string)file_get_contents(dirname(__DIR__) . '/source/sheets/threeu.css');
         $grid = self::rule($css, '.thu-grid');
         T::ok($grid !== null, 'the settings panel\'s key/value grid is present');
-        T::eq('calc(1.5 * var(--tu-space))', self::columnGap((string)$grid),
-            'the column gap — the space between a key and its value — is a space and a half');
+        T::eq('calc(2.5 * var(--tu-space))', self::columnGap((string)$grid),
+            'the column gap — the space between a key and its value — is two spaces and a half');
         T::ok(!str_contains((string)self::gapValue((string)$grid), '1.75'),
             'the row gap is tighter than it was, so consecutive settings do not blur together');
         /* the fix is spacing: the grid stays a two-column key/value layout */

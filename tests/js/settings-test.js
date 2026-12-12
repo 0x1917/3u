@@ -364,6 +364,20 @@ ok(at('Plugin minimum release age') > at('Auto-update containers'),
 ok(at('Image minimum release age') > at('Plugin minimum release age'),
   'and the image age row follows the plugin one');
 
+/* Subtext copy is pinned WORD BY WORD: a negative pin on each retired
+   sentence and a positive pin on its replacement, so a wording change can
+   only land through this file. */
+ok(html.indexOf('Disable auto-updates for major version releases (e.g. 2.x → 3.x). This only applies to items which follow semantic versioning.') >= 0,
+  'the major-version gate states what it disables and what it applies to');
+ok(html.indexOf('Leave a new major version') < 0,
+  'and the old "leave it for you to update by hand" sentence is gone');
+ok(html.indexOf('Same as the above') >= 0,
+  'the image age row refers back to the plugin one');
+ok(html.indexOf('How many days old a given image release') < 0,
+  'and its old sentence is gone');
+ok(html.indexOf('How many days old a given plugin release must be before it can qualify for auto-updates. 0 means no wait.') >= 0,
+  'the plugin age row still explains its own entry');
+
 ok(/data-path="notify.enabled"/.test(html), 'one switch carries every notification');
 
 /* The delivery channels are optional detail — hidden while Events

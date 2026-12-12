@@ -390,7 +390,7 @@
       row('Auto-update containers', '',
         '<label class="thu-check"><input type="checkbox" data-path="autoUpdate.containers" data-bool="1"' + (get(s, 'autoUpdate.containers') ? ' checked' : '') + '>Update containers automatically</label>') +
       row('Skip major versions',
-        'Leave a new major version (2.x to 3.0) for you to update by hand. Applies to plugins and containers whose versions follow semantic versioning.',
+        'Disable auto-updates for major version releases (e.g. 2.x → 3.x). This only applies to items which follow semantic versioning.',
         '<label class="thu-check"><input type="checkbox" data-path="autoUpdate.skipMajor" data-bool="1"' + (get(s, 'autoUpdate.skipMajor') ? ' checked' : '') + '>Never auto-update to a new major version</label>') +
       /* box, unit and error on one line (thu-days) */
       row('Plugin minimum release age',
@@ -398,7 +398,7 @@
         '<span class="thu-days"><input type="number" class="thu-narrow" min="0" max="365" step="1" data-path="releaseAge.pluginMinDays" value="' + esc(get(s, 'releaseAge.pluginMinDays') || 0) + '">' +
         '<span class="thu-days-unit">day(s)</span>' + errSpan('releaseAge.pluginMinDays') + '</span>') +
       row('Image minimum release age',
-        'How many days old a given image release must be before it can qualify for auto-updates. 0 means no wait.',
+        'Same as the above',
         '<span class="thu-days"><input type="number" class="thu-narrow" min="0" max="365" step="1" data-path="releaseAge.imageMinDays" value="' + esc(get(s, 'releaseAge.imageMinDays') || 0) + '">' +
         '<span class="thu-days-unit">day(s)</span>' + errSpan('releaseAge.imageMinDays') + '</span>') +
       '</div>' +
