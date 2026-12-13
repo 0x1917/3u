@@ -16,10 +16,9 @@
   /* Custom's fallback line: the daily preset's, so the two never disagree */
   var DEFAULT_CUSTOM = '0 3 * * *';
 
-  /* also static markup in ThreeU.page; DonationButtonTest and settings-test.js pin both */
-  var COFFEE_URL = 'https://www.buymeacoffee.com/0x1917';
-
   var GH_RATE_DOC = 'https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api?apiVersion=2026-03-10#primary-rate-limit-for-unauthenticated-users';
+
+  var DOCKER_PULLS_DOC = 'https://docs.docker.com/docker-hub/usage/pulls/';
 
   /* a stored token shows a fixed mask, never anything that implies its length */
   var TOKEN_MASK = '********';
@@ -193,6 +192,7 @@
 
   var LOADED = null;      /* the last settings object the backend served */
   var TOKEN_SET = false;  /* a token is stored; its value never reaches the page */
+  var DOCKERHUB_TOKEN_SET = false; /* the Docker Hub token is stored; likewise write-only */
   var CRON_ACTIVE = null; /* the cron line active on this server */
   var DIRTY_SHOWN = false;/* the "unsaved changes" note is on screen */
   var SAVE_FLOAT = false; /* the save button floats at the viewport foot */
@@ -244,6 +244,8 @@
     var preset = get(s, 'schedule.preset') || 'weekly';
     if (preset !== 'custom' && preset !== 'off') { setPath(s, 'schedule.cron', PRESETS[preset] || PRESETS.weekly); }
     setPath(s, 'github.token', String(get(s, 'github.token') || '').trim());
+    setPath(s, 'dockerhub.token', String(get(s, 'dockerhub.token') || '').trim());
+    setPath(s, 'dockerhub.username', String(get(s, 'dockerhub.username') || '').trim());
     setPath(s, 'plugins.ignored', sortedList(get(s, 'plugins.ignored')));
     setPath(s, 'containers.ignored', sortedList(get(s, 'containers.ignored')));
     return s;
@@ -270,9 +272,16 @@
     return !!(box && box.checked);
   }
 
+  function clearDockerhubTokenChecked() {
+    var root = document.getElementById('threeu-settings');
+    var box = root ? root.querySelector('[data-tu-cleardockerhubtoken]') : null;
+    return !!(box && box.checked);
+  }
+
   function isDirty() {
     if (LOADED === null) { return false; }
-    return clearTokenChecked() || !deepEqual(canonical(readForm()), canonical(LOADED));
+    return clearTokenChecked() || clearDockerhubTokenChecked()
+      || !deepEqual(canonical(readForm()), canonical(LOADED));
   }
 
   /* Cron validation (a client mirror; the backend decides) */
@@ -346,15 +355,6 @@
       '</label><div class="thu-field">' + control + '</div>';
   }
 
-  /* the Buy Me a Coffee stub: centred on the landing page, left-aligned here
-     to match the form edge (see COFFEE_URL) */
-  function coffeeButton() {
-    return '<a class="thu-btn thu-coffee"' +
-      ' href="' + COFFEE_URL + '" target="_blank" rel="noopener noreferrer"' +
-      ' data-tu-coffee="stub" title="Buy me a coffee: support 3U development">' +
-      '<i class="fa fa-coffee"></i> Buy me a coffee</a>';
-  }
-
   function buildForm() {
     var root = document.getElementById('threeu-settings');
     if (!root) { return; }
@@ -390,16 +390,16 @@
         '<label class="thu-check"><input type="checkbox" data-path="autoUpdate.plugins" data-bool="1"' + (get(s, 'autoUpdate.plugins') ? ' checked' : '') + '>Update plugins automatically</label>') +
       row('Auto-update containers', '',
         '<label class="thu-check"><input type="checkbox" data-path="autoUpdate.containers" data-bool="1"' + (get(s, 'autoUpdate.containers') ? ' checked' : '') + '>Update containers automatically</label>') +
-      row('Skip major versions',
+      row('Exclude major versions',
         'Disable auto-updates for major version releases (e.g. 2.x → 3.x). This only applies to items which follow semantic versioning.',
         '<label class="thu-check"><input type="checkbox" data-path="autoUpdate.skipMajor" data-bool="1"' + (get(s, 'autoUpdate.skipMajor') ? ' checked' : '') + '>Never auto-update to a new major version</label>') +
       /* box, unit and error on one line (thu-days) */
       row('Plugin minimum release age',
-        'How many days old a given plugin release must be before it can qualify for auto-updates. 0 means no wait.',
+        'The number of days since a plugin\'s release before it can qualify for an auto-update.',
         '<span class="thu-days"><input type="number" class="thu-narrow" min="0" max="365" step="1" data-path="releaseAge.pluginMinDays" value="' + esc(get(s, 'releaseAge.pluginMinDays') || 0) + '">' +
         '<span class="thu-days-unit">day(s)</span>' + errSpan('releaseAge.pluginMinDays') + '</span>') +
       row('Image minimum release age',
-        'Same as the above.',
+        'Same as above.',
         '<span class="thu-days"><input type="number" class="thu-narrow" min="0" max="365" step="1" data-path="releaseAge.imageMinDays" value="' + esc(get(s, 'releaseAge.imageMinDays') || 0) + '">' +
         '<span class="thu-days-unit">day(s)</span>' + errSpan('releaseAge.imageMinDays') + '</span>') +
       '</div>' +
@@ -417,12 +417,23 @@
       '</div>' +
       '</fieldset>';
 
-    /* GitHub API (the token is optional) */
-    html += '<fieldset><legend>GitHub API</legend><div class="thu-grid">' +
-      rowHtml('API token',
-        'Optional. GitHub limits unauthenticated clients to <a href="' + GH_RATE_DOC + '" target="_blank" rel="noopener noreferrer">60 requests per hour</a>.' +
-        ' Stored in plain text on the flash device and never logged.' +
-        (TOKEN_SET ? ' A saved token is replaced when you type a new one.' : ''),
+    /* API Tokens (both are optional, both write-only). */
+    html += '<fieldset><legend>API Tokens</legend><div class="thu-grid">' +
+      rowHtml('Docker Hub Username', '',
+        /* the username is visible (not write-only); only the token is masked */
+        '<input type="text" autocomplete="off" class="thu-token" data-path="dockerhub.username"' +
+        ' value="' + esc(get(s, 'dockerhub.username') || '') + '" placeholder="your Docker Hub username">' +
+        errSpan('dockerhub.username')) +
+      rowHtml('Docker Hub Token',
+        'Docker Hub limits unauthenticated clients to <a href="' + DOCKER_PULLS_DOC + '" target="_blank" rel="noopener noreferrer">100 requests per 6 hours</a>.' +
+        ' To generate a token, go to Docker Hub > Account Settings > Personal access tokens > Generate new token (default settings).',
+        '<input type="password" autocomplete="off" class="thu-token" data-path="dockerhub.token" value=""' +
+        ' placeholder="' + (DOCKERHUB_TOKEN_SET ? TOKEN_MASK : 'optional: raises the pull rate limit') + '">' +
+        (DOCKERHUB_TOKEN_SET ? ' <label class="thu-cleartoken"><input type="checkbox" data-tu-cleardockerhubtoken>Remove the saved token</label>' : '') +
+        errSpan('dockerhub.token')) +
+      rowHtml('GitHub Token',
+        'GitHub limits unauthenticated clients to <a href="' + GH_RATE_DOC + '" target="_blank" rel="noopener noreferrer">60 requests per hour</a>.' +
+        ' To generate a token, go to GitHub > Settings > Developer Settings > Personal access tokens > Fine-grained tokens > Generate new token (default settings).',
         /* write-only: the field starts empty and empty keeps the stored token; a
            stored token shows the mask */
         '<input type="password" autocomplete="off" class="thu-token" data-path="github.token" value=""' +
@@ -431,9 +442,8 @@
         errSpan('github.token')) +
       '</div></fieldset>';
 
-    /* Actions: the donation stub, then Save at the page foot like the
+    /* Actions: Save at the page foot like the
        tabs' Update selected; the unsaved-changes note travels with the button ---- */
-    html += '<div class="threeu-donate threeu-donate--left">' + coffeeButton() + '</div>';
     html += '<div class="threeu-footbar threeu-savebar" id="threeu-savebar">' +
       '<div class="thu-savefloat">' +
       '<button type="button" class="thu-btn thu-btn-primary thu-save-settings" data-tu-save><i class="fa fa-check"></i> Save settings</button>' +
@@ -480,6 +490,8 @@
     if (preset !== 'custom' && preset !== 'off') { setPath(s, 'schedule.cron', PRESETS[preset] || PRESETS.weekly); }
     /* a pasted token often carries whitespace; a header cannot */
     setPath(s, 'github.token', String(get(s, 'github.token') || '').trim());
+    setPath(s, 'dockerhub.token', String(get(s, 'dockerhub.token') || '').trim());
+    setPath(s, 'dockerhub.username', String(get(s, 'dockerhub.username') || '').trim());
     return s;
   }
 
@@ -681,18 +693,26 @@
     }
     saveMsg('<i class="fa fa-hourglass-half"></i> saving\u2026', '');
     var clear = clearTokenChecked();
-    if (window.ThreeU) { window.ThreeU.settings.save(s, { clearToken: clear })
+    var clearDh = clearDockerhubTokenChecked();
+    if (window.ThreeU) { window.ThreeU.settings.save(s, { clearToken: clear, clearDockerhubToken: clearDh })
       .done(function (data) {
         var wasSet = TOKEN_SET;
+        var wasDhSet = DOCKERHUB_TOKEN_SET;
         TOKEN_SET = (data && typeof data.tokenSet === 'boolean') ? data.tokenSet
           : (!clear && (TOKEN_SET || get(s, 'github.token') !== ''));
+        DOCKERHUB_TOKEN_SET = (data && typeof data.dockerhubTokenSet === 'boolean') ? data.dockerhubTokenSet
+          : (!clearDh && (DOCKERHUB_TOKEN_SET || get(s, 'dockerhub.token') !== ''));
         /* the typed token went to the server, not into page state */
         LOADED = $.extend(true, {}, s);
         setPath(LOADED, 'github.token', '');
+        setPath(LOADED, 'dockerhub.token', '');
         CRON_ACTIVE = (data && data.cronActive) ? data.cronActive : effectiveCron(s);
         /* a token that came or went rebuilds the form; otherwise only the field empties */
-        if (wasSet !== TOKEN_SET) { buildForm(); root = document.getElementById('threeu-settings'); }
-        else { $('[data-path="github.token"]', root).val(''); }
+        if (wasSet !== TOKEN_SET || wasDhSet !== DOCKERHUB_TOKEN_SET) { buildForm(); root = document.getElementById('threeu-settings'); }
+        else {
+          $('[data-path="github.token"]', root).val('');
+          $('[data-path="dockerhub.token"]', root).val('');
+        }
         DIRTY_SHOWN = false;
         setPageDirty(false);
         syncSaveFloat();
@@ -780,6 +800,7 @@
     window.ThreeU.settings.get().done(function (data) {
       LOADED = (data && data.settings) || {};
       TOKEN_SET = !!(data && data.tokenSet);
+      DOCKERHUB_TOKEN_SET = !!(data && data.dockerhubTokenSet);
       CRON_ACTIVE = (data && data.cronActive) ? data.cronActive : null;
       DIRTY_SHOWN = false;
       if (data && data.defaults) { }

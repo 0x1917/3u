@@ -1427,7 +1427,7 @@ STATUS.containers.push(
   { id: 'majunign', name: 'majunign', image: 'acme/unign:latest', scheme: 'digest', available: true,
     flagged: false, ignored: false, heldReason: 'age', majorBump: true, ageDays: 1,
     actionable: true, error: null, warning: null, running: true, manager: 'dockerman', hasTemplate: true },
-  /* a major bump "Skip major versions" leaves to the user */
+  /* a major bump "Exclude major versions" leaves to the user */
   { id: 'major1', name: 'major1', image: 'acme/major:latest', scheme: 'digest', available: true,
     flagged: true, heldReason: 'major', installedVersion: '1.9.4', upstreamVersion: '2.0.0', ageDays: 9,
     actionable: true, error: null, warning: null, running: true, manager: 'dockerman', hasTemplate: true },
@@ -1476,7 +1476,7 @@ eq(true, statusCellOf(contHtml, 'held1').indexOf('>pending</span>') >= 0,
 eq(true, statusCellOf(contHtml, 'held1').indexOf('thu-chip-pending') >= 0,
   'the pending pill wears its own colour family (orange)');
 eq(true, statusCellOf(contHtml, 'major1').indexOf('>major</span>') >= 0,
-  'a major bump held by "Skip major versions" reads "major"');
+  'a major bump held by "Exclude major versions" reads "major"');
 eq(true, statusCellOf(contHtml, 'major1').indexOf('>update available</span>') >= 0,
   'and still wears its status pill: the major chip never stands in for "update available"');
 eq(1, (statusCellOf(contHtml, 'major1').match(/>major<\/span>/g) || []).length,

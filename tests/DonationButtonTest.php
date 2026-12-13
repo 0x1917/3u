@@ -2,12 +2,9 @@
 /**
  * DonationButtonTest — the "Buy me a coffee" stub.
  *
- * One anchor, two sources: the landing page ships it as static markup in
- * ThreeU.page (that page is a thin shell) and the settings panel builds it in
- * threeu-settings.js. Both are read here so the two keep the same treatment,
- * the landing page carries exactly one, and the settings panel keeps a single
- * placement instead of two. What the settings panel renders is pinned by
- * tests/js/settings-test.js.
+ * One anchor, two static sources: the landing page ships it in ThreeU.page and
+ * the settings page ships it in the ThreeUSettings.page header. Both are read
+ * here so the two keep the same treatment and each carries exactly one.
  */
 final class DonationButtonTest {
     private static function source(string $rel): string {
@@ -61,29 +58,26 @@ final class DonationButtonTest {
             'the donation row stays in normal flow, so it cannot cover the console card above it');
     }
 
+    /** The settings stub is static in the page header, on the brand/title row. */
     public static function testTheSettingsPanelKeepsOnePlacement(): void {
-        $js = self::source('javascript/threeu-settings.js');
-        T::eq(1, preg_match_all('/(?<!function )coffeeButton\(/', $js),
-            'the settings panel renders the stub from one call site');
-        /* The stub sits ALONE in the donation row above the save bar, and on
-           this page the row is left-aligned (`--left`): the form it closes is
-           left-aligned, so a centered control read as an orphan. */
-        T::ok(str_contains($js, "'<div class=\"threeu-donate threeu-donate--left\">' + coffeeButton() + '</div>'"),
-            'the settings stub sits in its own left-aligned donation row');
-        $donateAt = strpos($js, "'<div class=\"threeu-donate threeu-donate--left\">' + coffeeButton()");
-        $saveBarAt = strpos($js, 'id="threeu-savebar"');
-        T::ok($donateAt !== false && $saveBarAt !== false && $donateAt < $saveBarAt,
-            'the donation row comes first, and the save bar closes the panel');
+        $html = self::source('pages/ThreeUSettings.page');
+        T::eq(1, preg_match_all('/data-tu-coffee="stub"/', $html),
+            'the settings page carries exactly one buy-me-a-coffee stub');
+        preg_match('/<a[^>]*thu-coffee[^>]*>.*?<\/a>/s', $html, $m);
+        self::assertSharedTreatment($m[0] ?? '', 'settings page');
+        // it sits on the header row, after the brand/title
+        $brand = strpos($html, 'threeu-brand');
+        $coffee = strpos($html, 'data-tu-coffee');
+        T::ok($brand !== false && $coffee !== false && $coffee > $brand,
+            'the settings stub sits on the header row, after the brand');
     }
 
-    /** The left alignment is a modifier on the shared row, not a second rule set. */
-    public static function testTheSettingsRowAlignsLeft(): void {
+    /** The header row spreads the brand (left) and the stub (right) across one line. */
+    public static function testTheSettingsHeaderSpreadsTheRow(): void {
         $css = self::source('sheets/threeu.css');
-        preg_match('/^\.threeu-donate--left\s*\{([^}]*)\}/m', $css, $m);
-        T::ok(str_contains((string)($m[1] ?? ''), 'justify-content: flex-start'),
-            'the --left modifier aligns the stub with the form edge');
-        preg_match('/^\.threeu-donate\s*\{([^}]*)\}/m', $css, $base);
-        T::ok(str_contains((string)($base[1] ?? ''), 'justify-content: center'),
-            'the base row stays centered for the landing page');
+        preg_match('/^\.threeu-settings-head\s*\{([^}]*)\}/m', $css, $m);
+        $rule = (string)($m[1] ?? '');
+        T::ok(str_contains($rule, 'display: flex') && str_contains($rule, 'justify-content: space-between'),
+            'the settings header puts the brand and the stub on one row, spread apart');
     }
 }

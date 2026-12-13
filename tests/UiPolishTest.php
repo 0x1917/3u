@@ -292,10 +292,10 @@ final class UiPolishTest {
                 "the update control's floating geometry is unchanged ($decl)");
         }
         /* the note is part of the floating box, not a leftover in the page */
-        T::ok(str_contains((string)$save, 'flex-direction: row'),
-            'floating lays the button and its note out as one row');
+        T::ok(str_contains((string)$save, 'flex-direction: column'),
+            'floating stacks the note under the button, like the docked bar');
         T::ok(str_contains((string)$save, 'background:'),
-            'the floating row carries a surface, so text over the form stays readable');
+            'the floating box carries a surface, so text over the form stays readable');
         $js = self::source('javascript/threeu-settings.js');
         T::ok(str_contains($js, "'<div class=\"thu-savefloat\">' +\n      '<button"),
             'the save bar wraps the button and the note in that one box');

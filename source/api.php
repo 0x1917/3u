@@ -211,9 +211,11 @@ case 'get-settings':
     // the token is write-only: the browser learns only that one is stored
     $shown = $settings;
     $shown['github']['token'] = '';
+    $shown['dockerhub']['token'] = '';
     echo json_encode(['ok' => true, 'data' => [
         'settings' => $shown,
         'tokenSet' => (string)($settings['github']['token'] ?? '') !== '',
+        'dockerhubTokenSet' => (string)($settings['dockerhub']['token'] ?? '') !== '',
         'defaults' => $config->defaults(),
         'cronActive' => Cron::lineFor($settings),
         'warnings' => array_merge($config->warnings,
@@ -231,6 +233,11 @@ case 'save-settings':
         $incoming['github']['token'] = '';
     } elseif (is_array($incoming['github'] ?? null) && ($incoming['github']['token'] ?? '') === '') {
         unset($incoming['github']['token']);
+    }
+    if (!empty($body['clearDockerhubToken'])) {
+        $incoming['dockerhub']['token'] = '';
+    } elseif (is_array($incoming['dockerhub'] ?? null) && ($incoming['dockerhub']['token'] ?? '') === '') {
+        unset($incoming['dockerhub']['token']);
     }
     $saved = $config->save($incoming);
     if (!$saved['ok']) {
@@ -254,7 +261,8 @@ case 'save-settings':
         }
     }
     echo json_encode(['ok' => true, 'data' => ['cronActive' => $active,
-        'tokenSet' => (string)($after['github']['token'] ?? '') !== '']]);
+        'tokenSet' => (string)($after['github']['token'] ?? '') !== '',
+        'dockerhubTokenSet' => (string)($after['dockerhub']['token'] ?? '') !== '']]);
     break;
 
 case 'get-changelog': {

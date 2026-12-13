@@ -6,6 +6,8 @@
  */
 final class Check {
     private const PROBE_URL = 'https://api.github.com/rate_limit';
+    /** The Docker Hub pull-token realm the registry reads use; getting a token is free. */
+    private const DOCKER_PROBE_URL = 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/hello-world:pull';
 
     private array $paths;
     private Inventory $inventory;
@@ -18,6 +20,10 @@ final class Check {
     private $fetcher;
     /** The GitHub API token from settings; empty = anonymous. */
     private string $token;
+    /** The Docker Hub token from settings; empty = anonymous pulls. */
+    private string $dockerhubToken = '';
+    /** The Docker Hub username the token belongs to; Docker Hub auth needs both. */
+    private string $dockerhubUsername = '';
     /** @var ?callable test seam forwarded to threeu_fetch */
     private $transport;
     private ImageVersions $versions;
@@ -31,9 +37,12 @@ final class Check {
         $this->transport = $transport;
         $this->inventory = new Inventory($pathOverrides, $executor);
         $this->config = new Config($this->paths['defaultsFile'], $this->paths['settingsFile']);
-        $this->token = (string)($this->config->load()['github']['token'] ?? '');
+        $cfg = $this->config->load();
+        $this->token = (string)($cfg['github']['token'] ?? '');
+        $this->dockerhubToken = (string)($cfg['dockerhub']['token'] ?? '');
+        $this->dockerhubUsername = (string)($cfg['dockerhub']['username'] ?? '');
         $this->changelog = new Changelog($pathOverrides, $fetcher, $this->token, $transport);
-        $this->registry = new Registry($this->changelog, $registryFetcher);
+        $this->registry = new Registry($this->changelog, $registryFetcher, null, $this->dockerhubToken, $this->dockerhubUsername);
         $this->versions = new ImageVersions($this->paths['imageVersionsFile']);
     }
 
@@ -303,6 +312,43 @@ final class Check {
 
     public function selftestNetwork(): bool {
         return $this->networkUp();
+    }
+
+    /**
+     * How the GitHub API sees the configured token, via the same budget-free
+     * /rate_limit probe. Returns [ok, message]: ok is null when the token is unset
+     * (it is optional) or the probe is unreachable (neither is a token verdict),
+     * true when the token authenticates, and false when GitHub rejects it.
+     */
+    public function selftestToken(): array {
+        if ($this->token === '') return [null, 'not set (anonymous, 60/hr)'];
+        $res = $this->fetcher !== null
+            ? ($this->fetcher)(self::PROBE_URL)
+            : threeu_fetch(self::PROBE_URL, 5, 1048576, $this->token, $this->transport);
+        if ($res === false) return [null, 'unreachable'];
+        $code = (int)($res['code'] ?? 0);
+        if ($code === 401 || $code === 403) return [false, 'rejected (HTTP ' . $code . ')'];
+        if ($code !== 200) return [false, 'HTTP ' . $code];
+        return [true, 'OK'];
+    }
+
+    /**
+     * How Docker Hub sees the configured token, via the same pull-token realm the
+     * registry reads use. Returns [ok, message]: null when unset (optional) or
+     * unreachable, true when Docker Hub accepts the token, false when it rejects it.
+     */
+    public function selftestDockerhubToken(): array {
+        if ($this->dockerhubToken === '') return [null, 'not set (anonymous, 100 per 6h)'];
+        if ($this->dockerhubUsername === '') return [false, 'username required'];
+        $res = $this->fetcher !== null
+            ? ($this->fetcher)(self::DOCKER_PROBE_URL)
+            : threeu_fetch_full(self::DOCKER_PROBE_URL,
+                threeu_dockerhub_headers(self::DOCKER_PROBE_URL, $this->dockerhubUsername, $this->dockerhubToken), 5, 1048576);
+        if ($res === false) return [null, 'unreachable'];
+        $code = (int)($res['code'] ?? 0);
+        if ($code === 401 || $code === 403) return [false, 'rejected (HTTP ' . $code . ')'];
+        if ($code !== 200) return [false, 'HTTP ' . $code];
+        return [true, 'OK'];
     }
 
     /** The OS NCSI helper when loaded, else a fetch of /rate_limit (it spends no GitHub budget). */

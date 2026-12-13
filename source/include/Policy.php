@@ -25,7 +25,7 @@ final class Policy {
         $ignored = self::ignored($id, $scope);
 
         [$heldReason, $ageDays] = self::releaseAge($item, $settings, $nowTs);
-        // "Skip major versions": a semver major bump waits for a manual update
+        // "Exclude major versions": a semver major bump waits for a manual update
         if ($heldReason === null && !empty($settings['autoUpdate']['skipMajor'])
                 && self::majorBump($item['installedVersion'] ?? null, $item['upstreamVersion'] ?? null))
             $heldReason = 'major';

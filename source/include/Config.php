@@ -76,7 +76,7 @@ final class Config {
 
     private static function knownKeys(): array {
         return ['version', 'plugins', 'containers', 'schedule', 'autoUpdate',
-                'notify', 'releaseAge', 'github'];
+                'notify', 'releaseAge', 'github', 'dockerhub'];
     }
 
     /** @return array{errors:array<string,string>,warnings:string[]} errors keyed by dotted field path */
@@ -127,18 +127,23 @@ final class Config {
                 $e["releaseAge.$key"] = 'must be 0-365';
         }
 
-        // github.token: '' means no token; only a single-line string, and no other subkey
-        $github = $s['github'] ?? [];
-        if (!is_array($github)) {
-            $e['github'] = 'must be an object';
-        } else {
-            if (array_key_exists('token', $github)) {
-                $tok = $github['token'];
-                if (!is_string($tok)) $e['github.token'] = 'must be a string';
-                elseif (preg_match('/[\r\n\0]/', $tok)) $e['github.token'] = 'must be a single line';
+        // credential sections: '' means none; only single-line strings. Docker Hub
+        // authenticates as Basic username:token, so it takes a username too.
+        foreach (['github', 'dockerhub'] as $tk) {
+            $sec = $s[$tk] ?? [];
+            if (!is_array($sec)) {
+                $e[$tk] = 'must be an object';
+                continue;
             }
-            foreach (array_keys($github) as $gk) {
-                if ($gk !== 'token') $e["github.$gk"] = 'unknown key';
+            $fields = $tk === 'dockerhub' ? ['token', 'username'] : ['token'];
+            foreach ($fields as $f) {
+                if (!array_key_exists($f, $sec)) continue;
+                $v = $sec[$f];
+                if (!is_string($v)) $e["$tk.$f"] = 'must be a string';
+                elseif (preg_match('/[\r\n\0]/', $v)) $e["$tk.$f"] = 'must be a single line';
+            }
+            foreach (array_keys($sec) as $sk) {
+                if (!in_array($sk, $fields, true)) $e["$tk.$sk"] = 'unknown key';
             }
         }
 

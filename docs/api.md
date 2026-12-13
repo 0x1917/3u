@@ -121,22 +121,25 @@ the image names no repository path.
 
 | Field        | Meaning                                                        |
 | ------------ | -------------------------------------------------------------- |
-| `settings`   | The active settings, with `github.token` always `""`           |
+| `settings`   | The active settings, with `github.token` and `dockerhub.token` always `""` |
 | `tokenSet`   | A GitHub token is stored. No endpoint returns the token itself |
+| `dockerhubTokenSet` | A Docker Hub token is stored                           |
 | `defaults`   | The shipped defaults                                           |
-| `cronActive` | The active cron expression, or null                            |
+| `cronActive` | The active cron expression, or null (null when the schedule is off or invalid) |
 | `warnings`   | Settings warnings, including a corrupt file                    |
 
 ### `save-settings`
 
-Input: `settings` and optionally `clearToken: true`.
+Input: `settings` and optionally `clearToken` / `clearDockerhubToken`.
 
 `settings` is merged over the stored settings, validated, and written; the cron
-line is reinstalled when the schedule changed. An empty `github.token` keeps the
-stored token, a non-empty one replaces it, and `clearToken: true` removes it.
+line is reinstalled (or removed, when the preset is `off`) when the schedule
+changed. An empty `github.token` or `dockerhub.token` keeps the stored token, a
+non-empty one replaces it, and `clearToken` / `clearDockerhubToken` removes it.
+`dockerhub.username` is an ordinary field.
 
 ```json
-{ "ok": true, "data": { "cronActive": "0 3 * * 0", "tokenSet": true } }
+{ "ok": true, "data": { "cronActive": "0 3 * * 0", "tokenSet": true, "dockerhubTokenSet": true } }
 ```
 
 ### `get-changelog`
@@ -190,7 +193,7 @@ The runner is `/usr/local/emhttp/plugins/3u/scripts/3u`.
 | `3u update-all plugins [--force \| --only <ids>]`    | Apply every flagged plugin update, held ones included. `--only id,id` applies just those; `--force` applies the whole list regardless of eligibility |
 | `3u update-all containers [--force \| --only <ids>]` | The same for containers                                                                                                                              |
 | `3u cron`                                            | Install or repair the cron line                                                                                                                      |
-| `3u selftest`                                        | Test the directories, the network, Docker, and the notify script                                                                                     |
+| `3u selftest`                                        | Test the directories, network, tokens, Docker, and the notify script                                                                                 |
 | `3u advise [--notify]`                               | List the other update tools that are on and how to turn each off; `--notify` sends it as the `3U: Installed` notice                                  |
 | `3u version`                                         | Print the version                                                                                                                                    |
 

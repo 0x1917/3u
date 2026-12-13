@@ -3,7 +3,7 @@
 ## First checks
 
 ```bash
-/usr/local/emhttp/plugins/3u/scripts/3u selftest   # directories, network, Docker, notify script; exit 3 on failure
+/usr/local/emhttp/plugins/3u/scripts/3u selftest   # directories, network, tokens, Docker, notify script; exit 3 on failure
 grep -i "3u" /var/log/syslog | tail -50            # what 3U logged
 ```
 
@@ -23,7 +23,7 @@ log.
 
 ## No updates are found
 
-- **`major` pill, not updated automatically:** **Skip major versions** is on
+- **`major` pill, not updated automatically:** **Exclude major versions** is on
   and this is a new major version. Update it by hand, or turn the setting off.
   A young major release shows `pending` beside `major`.
 - **`pending` pill:** the release is younger than the minimum release age.
@@ -79,7 +79,7 @@ beside the status, not in place of it.
 | ------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------- |
 | `update available` | green  | A newer version is ready                                                                                               |
 | `pending`          | orange | Younger than the minimum release age; only automatic updates wait                                                      |
-| `major`            | teal   | A new semver major version; with **Skip major versions** on, only automatic updates wait                               |
+| `major`            | teal   | A new semver major version; with **Exclude major versions** on, only automatic updates wait                               |
 | `ineligible`       | yellow | Compose owns the container                                                                                             |
 | `pinned`           | blue   | Fixed tag; Upstream shows the tag                                                                                      |
 | `error`            | red    | See *A row shows an error*                                                                                             |
@@ -145,7 +145,8 @@ allows 2,000 requests every 10 minutes with no token, and the window resets by
 itself.
 
 **Registry** (the pink `warning` pill whose hover mentions a rate limit). Docker Hub throttles per public
-address, and Unraid's own update check shares that budget. The next check
+address, and Unraid's own update check shares that budget. A Docker Hub token
+in **Settings → API Tokens** raises the pull budget. The next check
 clears the pill. To see the remaining budget (a `HEAD` doesn't count against
 it):
 
@@ -157,6 +158,9 @@ curl -sI -H "Authorization: Bearer $TOK" \
 ```
 
 ## The schedule doesn't run
+
+First check that **Frequency** isn't **Off**: that preset installs no cron line
+on purpose, so the plugin never runs a scheduled check.
 
 1. `/boot/config/plugins/3u/3u.cron` should hold one line: the cron
    expression, the runner path, and `check --auto`.

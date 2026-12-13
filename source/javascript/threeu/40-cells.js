@@ -21,7 +21,7 @@
     },
     majorHeld: {
       cls: 'major', label: 'major',
-      help: 'A new major version. Auto-update skips major versions (Settings > Skip major versions); update it manually when you are ready.'
+      help: 'A new major version. Auto-update excludes major versions (Settings > Exclude major versions); update it manually when you are ready.'
     },
     notOffered: {
       cls: 'held', label: 'not offered',

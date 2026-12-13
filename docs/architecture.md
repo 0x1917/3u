@@ -28,6 +28,8 @@ same name.
 - It reads the registry digest of the configured tag; it does not browse tag
   lists to discover versions.
 - GitHub requests are anonymous and cached unless `github.token` is set.
+- Docker Hub pulls are anonymous unless `dockerhub.username` and
+  `dockerhub.token` are set.
 
 ## Runtime
 
@@ -311,7 +313,8 @@ row per layer, repainted at most four times a second.
   refuses every request if it's missing.
 - Every shell argument goes through `escapeshellarg`; ids must match
   `^[A-Za-z0-9._-]+$`.
-- The only stored credential is the optional GitHub token.
+- The only stored credentials are the optional GitHub token and the Docker Hub
+  username + token pair.
 - HTTP: 10 s timeout, HTTPS-only GitHub, no automatic redirects, 1 MB cap
   (4 MB for GitHub release lists). Registry blob redirects are followed
   manually, without the token.

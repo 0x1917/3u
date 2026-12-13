@@ -15,7 +15,7 @@ default, an object merges into it.
 | `version`                  | integer | `1`         | Schema version                                                  |
 | `plugins.ignored`          | list    | `[]`        | Plugin ids 3U never updates                                     |
 | `containers.ignored`       | list    | `[]`        | Container names 3U never updates                                |
-| `schedule.preset`          | string  | `daily`     | `hourly`, `daily`, `weekly`, `monthly`, or `custom`             |
+| `schedule.preset`          | string  | `daily`     | `hourly`, `daily`, `weekly`, `monthly`, `custom`, or `off`      |
 | `schedule.cron`            | string  | `0 3 * * *` | The cron line; used when the preset is `custom`                 |
 | `autoUpdate.plugins`       | boolean | `true`      | Auto-update plugins after a scheduled check                     |
 | `autoUpdate.containers`    | boolean | `true`      | Auto-update containers after a scheduled check                  |
@@ -25,6 +25,8 @@ default, an object merges into it.
 | `releaseAge.pluginMinDays` | integer | `0`         | Minimum plugin release age before auto-update; `0` turns it off |
 | `releaseAge.imageMinDays`  | integer | `0`         | Minimum image release age before auto-update; `0` turns it off  |
 | `github.token`             | string  | `""`        | Optional GitHub token for release notes                         |
+| `dockerhub.username`       | string  | `""`        | Docker Hub username the token belongs to                        |
+| `dockerhub.token`          | string  | `""`        | Optional Docker Hub token for registry pulls                    |
 
 Unknown top-level keys are kept, with a warning.
 
@@ -37,12 +39,12 @@ file unchanged and returns an error for each bad field.
 | -------------------------------- | ------------------------------------------- |
 | `version`                        | `1`                                         |
 | `*.ignored`                      | Ids matching `^[A-Za-z0-9][A-Za-z0-9._-]*$` |
-| `schedule.preset`                | One of the five presets                     |
+| `schedule.preset`                | One of the six presets                      |
 | `schedule.cron`                  | A valid five-field cron expression          |
 | `autoUpdate.*`, `notify.enabled` | Boolean                                     |
 | `notify.bitmask`                 | Integer 0 to 7                              |
 | `releaseAge.*`                   | Integer 0 to 365                            |
-| `github.token`                   | String (no other `github` keys)             |
+| `github.token`, `dockerhub.token`, `dockerhub.username` | String (no other keys in its section) |
 
 ## Schedule
 
@@ -53,6 +55,7 @@ file unchanged and returns an error for each bad field.
 | `weekly`  | `0 3 * * 0`     |
 | `monthly` | `0 3 1 * *`     |
 | `custom`  | `schedule.cron` |
+| `off`     | no cron line    |
 
 Custom expressions are standard five-field cron (minute, hour, day of month,
 month, day of week) with lists, ranges, steps, and month or day names:
@@ -64,7 +67,8 @@ month, day of week) with lists, ranges, steps, and month or day names:
 ```
 
 The cron boxes appear only for `custom`, and the page describes the schedule in
-plain English (`Every day at 06:00`). Saving rewrites
+plain English (`Every day at 06:00`). Choosing `off` installs no cron line at
+all and hides the schedule row. Saving rewrites
 `/boot/config/plugins/3u/3u.cron`, which runs `3u check --auto`, and runs
 `/usr/local/sbin/update_cron`.
 
@@ -90,7 +94,7 @@ update with no known date is never held.
 
 ## Major versions
 
-With `autoUpdate.skipMajor` on (**Skip major versions** in Settings), the
+With `autoUpdate.skipMajor` on (**Exclude major versions** in Settings), the
 automatic phase leaves a new major version for you: `1.9.4` to `2.0.0` waits,
 `1.9.4` to `1.10.0` doesn't. Like the release age, it holds **automatic**
 updates only: the update is still listed, notified, and can be applied by hand.
@@ -115,6 +119,25 @@ The token is sent only to `api.github.com`, as `Authorization: Bearer`, and is
 never logged, notified, or stored outside `settings.json`. The field is
 write-only: leave it empty to keep the saved token, type a new one to replace
 it, or tick **Remove the saved token**.
+
+## Docker Hub token
+
+Image versions and digests come from the image registries. A Docker Hub
+credential is optional: Docker Hub limits unauthenticated clients to about 100
+requests every 6 hours, and a signed-in one raises that. A check makes one or
+two registry requests per Docker Hub image with an update; hitting the limit
+leaves those rows on their stored digest for the run.
+
+Docker Hub signs in with a username and a token together. Both are sent only to
+Docker Hub's registry hosts (`auth.docker.io`, `registry-1.docker.io`), as
+`Authorization: Basic <username:token>`, and are never logged, notified, or
+stored outside `settings.json`. The username is an ordinary field; the token is
+write-only, like the GitHub one: leave it empty to keep the saved token, type a
+new one to replace it, or tick **Remove the saved token**.
+
+`3u selftest` reports both credentials: `GitHub token` and `Docker Hub token` show
+`not set`, `OK`, or `rejected`, and a rejected one fails the self test. A token
+without its username reports `username required`.
 
 ## Automatic updates
 

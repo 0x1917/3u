@@ -46,6 +46,10 @@ final class Registry {
     private $fetcher;
     /** @var array<string,?string> pull tokens, in-run only */
     private array $tokens = [];
+    /** The Docker Hub token from settings; empty = anonymous pulls. */
+    private string $dockerhubToken = '';
+    /** The Docker Hub username the token belongs to; Docker Hub auth needs both. */
+    private string $dockerhubUsername = '';
     /** @var ?string what a failed scan may cache: an error kind, '' (partial: store nothing), null (complete) */
     private ?string $reverseMiss = null;
     /** @var ?int 429 retries left in the scan in flight; null outside a scan */
@@ -62,10 +66,13 @@ final class Registry {
     private $resolveHost;
 
     public function __construct(Changelog $cache, ?callable $fetcher = null,
-                                ?callable $resolveHost = null) {
+                                ?callable $resolveHost = null, string $dockerhubToken = '',
+                                string $dockerhubUsername = '') {
         $this->cache = $cache;
         $this->fetcher = $fetcher;
         $this->resolveHost = $resolveHost;
+        $this->dockerhubToken = $dockerhubToken;
+        $this->dockerhubUsername = $dockerhubUsername;
     }
 
     /** @return string[] every A and AAAA address, or the literal; [] on failure (a refusal) */
@@ -738,7 +745,8 @@ final class Registry {
         $url = self::tokenUrl($host, $repo);
         $tok = null;
         if ($url !== null) {
-            $res = $this->fetch($url);
+            // the Docker Hub credential rides the Docker Hub token realm only
+            $res = $this->fetch($url, threeu_dockerhub_headers($url, $this->dockerhubUsername, $this->dockerhubToken));
             if ($res !== false && (int)$res['code'] < 400) {
                 $d = json_decode($res['body'], true);
                 $t = is_array($d) ? ($d['token'] ?? $d['access_token'] ?? null) : null;

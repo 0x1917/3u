@@ -232,7 +232,7 @@ final class PolicyTest {
     }
 
 
-    /** "Skip major versions" holds a semver major bump out of the automatic phase only. */
+    /** "Exclude major versions" holds a semver major bump out of the automatic phase only. */
     public static function testSkipMajorHoldsAMajorBump(): void {
         $now = 1_800_000_000;
         $item = fn (string $from, string $to, string $type = 'container') => ['type' => $type, 'id' => 'x',

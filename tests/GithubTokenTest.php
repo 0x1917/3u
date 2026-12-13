@@ -160,4 +160,121 @@ final class GithubTokenTest {
         threeu_rrmdir($dir);
         threeu_rrmdir($dir2);
     }
+
+    /** selftestToken reports how the API sees the token: not set, authenticated, rejected. */
+    public static function testSelftestTokenReportsAuthState(): void {
+        $dir = threeu_tmpdir('github-selftest');
+        $defaultsFile = $dir . '/default-settings.json';
+        $settingsFile = $dir . '/settings.json';
+
+        // no token: neutral "not set" (the token is optional), never a failure
+        file_put_contents($defaultsFile, json_encode(self::defaults()));
+        $unset = new Check(['defaultsFile' => $defaultsFile, 'settingsFile' => $settingsFile],
+            null, fn (string $url) => ['body' => '', 'code' => 200]);
+        [$ok, $msg] = $unset->selftestToken();
+        T::eq(null, $ok, 'an unset token is neutral (the token is optional)');
+        T::ok(str_contains($msg, 'not set'), 'and says not set');
+
+        // a set token that authenticates: 200 with the core limit
+        $auth = self::defaults();
+        $auth['github']['token'] = self::TOKEN;
+        file_put_contents($defaultsFile, json_encode($auth));
+        $okCheck = new Check(['defaultsFile' => $defaultsFile, 'settingsFile' => $settingsFile],
+            null, fn (string $url) => ['body' => '{"resources":{"core":{"limit":5000}}}', 'code' => 200]);
+        [$ok2, $msg2] = $okCheck->selftestToken();
+        T::eq(true, $ok2, 'an authenticating token is OK');
+        T::ok(str_contains($msg2, 'OK'), 'and says OK');
+
+        // a rejected token: 401 — a real misconfiguration
+        $rej = new Check(['defaultsFile' => $defaultsFile, 'settingsFile' => $settingsFile],
+            null, fn (string $url) => ['body' => '{"message":"Bad credentials"}', 'code' => 401]);
+        [$ok3, $msg3] = $rej->selftestToken();
+        T::eq(false, $ok3, 'a rejected token is a failure');
+        T::ok(str_contains($msg3, '401'), 'and the message names the rejection');
+
+        // an unreachable probe is neutral: it is not a token verdict
+        $down = new Check(['defaultsFile' => $defaultsFile, 'settingsFile' => $settingsFile],
+            null, fn (string $url) => false);
+        [$ok4, $msg4] = $down->selftestToken();
+        T::eq(null, $ok4, 'an unreachable probe is neutral');
+        T::ok(str_contains($msg4, 'unreachable'), 'and says unreachable');
+
+        threeu_rrmdir($dir);
+    }
+
+    /** selftestDockerhubToken reports how Docker Hub sees the credential. */
+    public static function testSelftestDockerhubTokenReportsAuthState(): void {
+        $dir = threeu_tmpdir('github-selftest-dh');
+        $defaultsFile = $dir . '/default-settings.json';
+        $settingsFile = $dir . '/settings.json';
+
+        // no token: neutral "not set", never a failure
+        file_put_contents($defaultsFile, json_encode(self::defaults()));
+        $unset = new Check(['defaultsFile' => $defaultsFile, 'settingsFile' => $settingsFile],
+            null, fn (string $url) => ['body' => '', 'code' => 200]);
+        [$ok, $msg] = $unset->selftestDockerhubToken();
+        T::eq(null, $ok, 'an unset Docker Hub token is neutral (it is optional)');
+        T::ok(str_contains($msg, 'not set'), 'and says not set');
+
+        // a token without its username cannot authenticate
+        $half = self::defaults();
+        $half['dockerhub']['token'] = self::TOKEN;
+        file_put_contents($defaultsFile, json_encode($half));
+        $noUser = new Check(['defaultsFile' => $defaultsFile, 'settingsFile' => $settingsFile],
+            null, fn (string $url) => ['body' => '', 'code' => 200]);
+        [$ok1, $msg1] = $noUser->selftestDockerhubToken();
+        T::eq(false, $ok1, 'a token without a username cannot authenticate');
+        T::ok(str_contains($msg1, 'username'), 'and the message names the missing username');
+
+        // a full credential Docker Hub accepts: 200 with a pull token
+        $auth = self::defaults();
+        $auth['dockerhub']['username'] = 'tester';
+        $auth['dockerhub']['token'] = self::TOKEN;
+        file_put_contents($defaultsFile, json_encode($auth));
+        $okCheck = new Check(['defaultsFile' => $defaultsFile, 'settingsFile' => $settingsFile],
+            null, fn (string $url) => ['body' => '{"token":"x"}', 'code' => 200]);
+        [$ok2, $msg2] = $okCheck->selftestDockerhubToken();
+        T::eq(true, $ok2, 'an accepted Docker Hub credential is OK');
+        T::ok(str_contains($msg2, 'OK'), 'and says OK');
+
+        // a rejected credential: 401
+        $rej = new Check(['defaultsFile' => $defaultsFile, 'settingsFile' => $settingsFile],
+            null, fn (string $url) => ['body' => '{"message":"unauthorized"}', 'code' => 401]);
+        [$ok3, $msg3] = $rej->selftestDockerhubToken();
+        T::eq(false, $ok3, 'a rejected Docker Hub credential is a failure');
+        T::ok(str_contains($msg3, '401'), 'and the message names the rejection');
+
+        threeu_rrmdir($dir);
+    }
+
+    /** The Docker Hub credential is a username + token pair, sent to Docker Hub as Basic. */
+    public static function testDockerhubToken(): void {
+        $s = self::config()->load();
+        T::eq('', $s['dockerhub']['token'], 'the shipped default dockerhub token is empty');
+        T::eq('', $s['dockerhub']['username'], 'the shipped default dockerhub username is empty');
+        T::ok(!isset(Config::validate($s)['errors']['dockerhub.token']), 'the default validates');
+        $bad = $s;
+        $bad['dockerhub']['token'] = 123;
+        T::ok(isset(Config::validate($bad)['errors']['dockerhub.token']), 'a non-string dockerhub token is rejected');
+        $badU = $s;
+        $badU['dockerhub']['username'] = 123;
+        T::ok(isset(Config::validate($badU)['errors']['dockerhub.username']), 'a non-string dockerhub username is rejected');
+        $bad2 = $s;
+        $bad2['dockerhub'] = ['token' => '', 'username' => '', 'extra' => 'x'];
+        T::ok(isset(Config::validate($bad2)['errors']['dockerhub.extra']), 'an unknown dockerhub subkey is rejected');
+
+        $basic = 'Basic ' . base64_encode('tester:' . self::TOKEN);
+        T::eq([], threeu_dockerhub_headers('https://auth.docker.io/token', 'tester', ''), 'a token without a username sends no header');
+        T::eq([], threeu_dockerhub_headers('https://auth.docker.io/token', '', self::TOKEN), 'a username without a token sends no header');
+        T::eq(['Authorization: ' . $basic], threeu_dockerhub_headers('https://auth.docker.io/token', 'tester', self::TOKEN),
+            'a full credential sends the Basic username:token header to the Docker Hub token realm');
+        T::eq(['Authorization: ' . $basic], threeu_dockerhub_headers('https://registry-1.docker.io/v2/library/nginx', 'tester', self::TOKEN),
+            'the Docker Hub registry host receives it');
+        T::eq([], threeu_dockerhub_headers('https://api.github.com/rate_limit', 'tester', self::TOKEN),
+            'GitHub never receives the Docker Hub credential');
+        T::eq([], threeu_dockerhub_headers('https://ghcr.io/token', 'tester', self::TOKEN),
+            'ghcr never receives the Docker Hub credential');
+        T::eq([], threeu_dockerhub_headers('http://auth.docker.io/token', 'tester', self::TOKEN),
+            'a cleartext Docker Hub URL receives no credential');
+    }
 }

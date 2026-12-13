@@ -427,6 +427,23 @@ function threeu_fetch_headers(string $url, string $token = ''): array {
     return ['Authorization: Bearer ' . $token];
 }
 
+/** https://Docker Hub registry hosts only: the Docker Hub token never goes to another host. */
+function threeu_is_docker_hub(string $url): bool {
+    $host = parse_url($url, PHP_URL_HOST);
+    $scheme = parse_url($url, PHP_URL_SCHEME);
+    static $hosts = ['auth.docker.io', 'registry-1.docker.io', 'index.docker.io', 'hub.docker.io', 'hub.docker.com'];
+    return is_string($host) && is_string($scheme) && strcasecmp($scheme, 'https') === 0
+        && in_array(strtolower($host), $hosts, true);
+}
+
+/** The Authorization header for a Docker Hub URL, else none. Docker Hub pulls
+ *  authenticate as Basic username:token (a PAT is the password), so both are
+ *  needed; with only one there is nothing to send. PURE. */
+function threeu_dockerhub_headers(string $url, string $username = '', string $token = ''): array {
+    if ($username === '' || $token === '' || !threeu_is_docker_hub($url)) return [];
+    return ['Authorization: Basic ' . base64_encode($username . ':' . $token)];
+}
+
 /** Lowercased names, last value wins (redirects repeat them); status lines add nothing. */
 function threeu_headers_from_lines(array $lines): array {
     $out = [];

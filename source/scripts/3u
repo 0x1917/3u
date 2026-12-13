@@ -198,11 +198,21 @@ case 'selftest': {
         $say("writable {$k}", is_dir($dir) && is_writable($dir));
     }
     $inv = new Inventory();
-    $say('network up', (new Check())->selftestNetwork());
+    $check = new Check();
+    $say('network up', $check->selftestNetwork());
     $say('docker up', $inv->dockerUp());
-    // information, not a prerequisite: 3U works with or without CA Auto Update
-    threeu_log('info', sprintf('selftest: %-22s %s', 'CA Auto Update', is_file($P['caPlugin']) ? 'installed' : 'not installed'));
     $say('notify script present', is_file($P['notifyScript']));
+    // the GitHub token is optional, but a set one must authenticate; a rejection
+    // is a real misconfiguration, so it fails the self test
+    [$tokOk, $tokMsg] = $check->selftestToken();
+    threeu_log($tokOk === false ? 'error' : 'info',
+        sprintf('selftest: %-22s %s', 'GitHub token', $tokMsg));
+    if ($tokOk === false) $fail++;
+    // the Docker Hub token is likewise optional; a set one must authenticate
+    [$dhOk, $dhMsg] = $check->selftestDockerhubToken();
+    threeu_log($dhOk === false ? 'error' : 'info',
+        sprintf('selftest: %-22s %s', 'Docker Hub token', $dhMsg));
+    if ($dhOk === false) $fail++;
     exit($fail ? 3 : 0);
 }
 

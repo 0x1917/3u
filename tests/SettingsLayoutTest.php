@@ -39,8 +39,8 @@ final class SettingsLayoutTest {
         $css = (string)file_get_contents(dirname(__DIR__) . '/source/sheets/threeu.css');
         $grid = self::rule($css, '.thu-grid');
         T::ok($grid !== null, 'the settings panel\'s key/value grid is present');
-        T::eq('calc(2.5 * var(--tu-space))', self::columnGap((string)$grid),
-            'the column gap — the space between a key and its value — is two spaces and a half');
+        T::eq('calc(4 * var(--tu-space))', self::columnGap((string)$grid),
+            'the column gap — the space between a key and its value — is four spaces');
         T::ok(!str_contains((string)self::gapValue((string)$grid), '1.75'),
             'the row gap is tighter than it was, so consecutive settings do not blur together');
         /* the fix is spacing: the grid stays a two-column key/value layout */
@@ -50,20 +50,19 @@ final class SettingsLayoutTest {
             'the panel is still one grid, one row per setting');
     }
 
-    /** The key cell trades page width for page length — it
-     *  stops absorbing free width, so its subtext wraps sooner and the value
-     *  column starts closer to the keys. */
-    public static function testTheKeyCellIsBoundedSoTheSubtextWrapsSooner(): void {
+    /** The key cell is wide enough that its subtext reads as prose, not a
+     *  narrow block; the value column starts further right accordingly. */
+    public static function testTheKeyCellIsWideSoTheSubtextFlows(): void {
         $css = (string)file_get_contents(dirname(__DIR__) . '/source/sheets/threeu.css');
         $grid = (string)self::rule($css, '.thu-grid');
         preg_match('/grid-template-columns\s*:\s*([^;]+);/', $grid, $m);
         $tracks = trim($m[1] ?? '');
         T::ok(preg_match('/^minmax\(\s*\d+px\s*,\s*(\d+)px\s*\)\s/', $tracks, $k) === 1,
-            'the key cell is bounded on both sides, so its subtext wraps instead of running wide');
-        T::ok((int)($k[1] ?? 0) <= 260,
-            'the key cell caps at 260px or less, so the value column starts closer to the keys');
+            'the key cell is bounded on both sides');
+        T::ok((int)($k[1] ?? 0) >= 360,
+            'the key cell is 360px or wider, so its subtext flows instead of stacking into a block');
         T::ok(preg_match('/\sminmax\(\s*0\s*,\s*1fr\s*\)$/', $tracks) === 1,
-            'the value cell takes the width the key cell gives up');
+            'the value cell takes the width the key cell leaves');
     }
 
     /** One key cell then one value cell per setting — the order the gap joins. */

@@ -16,6 +16,9 @@ Tabs="true"
       <div class="threeu-sub">Unraid Update Utility</div>
     </div>
   </div>
+  <a class="thu-btn thu-coffee" href="https://www.buymeacoffee.com/0x1917"
+     target="_blank" rel="noopener noreferrer" data-tu-coffee="stub"
+     title="Buy me a coffee: support 3U development"><i class="fa fa-coffee"></i> Buy me a coffee</a>
 </div>
 
 <div class="threeu threeu-settings" id="threeu-settings">

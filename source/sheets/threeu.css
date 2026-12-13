@@ -987,7 +987,7 @@ pre.threeu-changelog a:hover,
 /* Settings */
 
 /* the same brand lockup as the landing panel heads the settings */
-.threeu-settings-head { margin: 0 0 calc(2 * var(--tu-space)); }
+.threeu-settings-head { margin: 0 0 calc(2 * var(--tu-space)); display: flex; justify-content: space-between; align-items: center; }
 
 .threeu-settings fieldset {
   border: 1px solid var(--tu-line);
@@ -1003,12 +1003,14 @@ pre.threeu-changelog a:hover,
   color: var(--tu-accent);
 }
 
-/* the key cell is capped, and the column gap is two spaces and a half: the
-   value clears its key enough that the eye pairs them without crowding */
+/* the key cell is wide enough that its subtext reads as prose, not a narrow
+   block; it is still capped so it never runs the full width. The column gap is
+   four spaces: the value clears its key enough that the eye pairs them without
+   crowding */
 .thu-grid {
   display: grid;
-  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
-  gap: calc(1.25 * var(--tu-space)) calc(2.5 * var(--tu-space));
+  grid-template-columns: minmax(320px, 370px) minmax(0, 1fr);
+  gap: calc(1.25 * var(--tu-space)) calc(4 * var(--tu-space));
   align-items: start;
 }
 
@@ -1046,13 +1048,13 @@ pre.threeu-changelog a:hover,
 .thu-checks input[type="checkbox"] { margin: 3px 0 0; flex: none; }
 .thu-checks-inline { display: flex; flex-wrap: wrap; gap: 6px calc(2 * var(--tu-space)); padding-top: 6px; }
 
-/* the footnote wraps at the key cell's 260px, the same line as every hint */
+/* the footnote wraps at the key cell's width, the same column as every hint */
 .thu-note {
   color: var(--tu-fg-dim);
   font-size: 12px;
   line-height: 1.45;
   margin: calc(1.5 * var(--tu-space)) 0 0;
-  max-width: 260px;
+  max-width: 370px;
 }
 
 .threeu-settings input[type="text"],
@@ -1155,8 +1157,8 @@ pre.threeu-changelog a:hover,
 .thu-btn.thu-coffee { border-color: rgba(224, 165, 60, 0.55); color: var(--tu-amber); }
 .thu-btn.thu-coffee:hover { background-color: rgba(224, 165, 60, 0.14) !important; border-color: var(--tu-amber); }
 
-/* the donation row: in the flow, centred (the settings page overrides to
-   `--left`); never over the pane above or in the webGUI's nav-button corner */
+/* the donation row: in the flow, centred (the landing page); never over the
+   pane above or in the webGUI's nav-button corner */
 .threeu-donate {
   display: flex;
   justify-content: center;
@@ -1370,17 +1372,18 @@ input.thu-sel-box:disabled {
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
 }
 
-/* the save control floats with its note in one box (`thu-savefloat`): stacked
-   docked, one row on a surface floating; same geometry as the tabs' control */
+/* the save control floats with its note in one box (`thu-savefloat`): the note
+   sits under the button here too, as it does docked; same geometry as the
+   tabs' control */
 .threeu-savebar.thu-footbar-float .thu-savefloat {
   position: fixed;
   left: 50%;
   bottom: 44px;
   transform: translateX(-50%);
   z-index: 2600;
-  flex-direction: row;
+  flex-direction: column;
   align-items: center;
-  gap: var(--tu-space);
+  gap: 4px;
   padding: 6px 12px;
   border: 1px solid var(--tu-line);
   border-radius: var(--tu-radius, 10px);

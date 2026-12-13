@@ -430,14 +430,12 @@ if (!str_contains($rawJs, 'data-tu-bit="1"')) { echo "  FAIL: the delivery bitma
 // section order: Schedule leads and the GitHub API section closes the panel
 preg_match_all('/<legend>([^<]*)<\/legend>/', $rawJs, $legM);
 $legends = $legM[1];
-$expectedLegends = ['Schedule', 'Auto-updates', 'Notifications', 'GitHub API'];
+$expectedLegends = ['Schedule', 'Auto-updates', 'Notifications', 'API Tokens'];
 if ($legends !== $expectedLegends) {
     echo '  FAIL: settings sections out of order: ' . implode(', ', $legends) . "\n"; $bad++; $shapeBad++;
 }
-// the donation stub ships
-if (!str_contains($rawJs, 'thu-coffee') || !str_contains($rawJs, "data-tu-coffee=\"stub\"")) {
-    echo "  FAIL: no buy-me-a-coffee stub button in the settings panel\n"; $bad++; $shapeBad++;
-}
+// the donation stub is no longer in the panel; it lives in the page header
+// (ThreeUSettings.page), pinned by DonationButtonTest.
 // the unsaved-changes note tracks the difference from the loaded settings
 if (!str_contains($rawJs, 'function isDirty()') || !str_contains($rawJs, 'function canonical(')) {
     echo "  FAIL: no dirty-state comparison against the loaded settings\n"; $bad++; $shapeBad++;
@@ -454,11 +452,11 @@ if (!str_contains($rawJs, 'function describeCron')) { echo "  FAIL: no describeC
 if (!preg_match('/<input[^>]*type="password"[^>]*data-path="github\.token"/', $rawJs)) {
     echo "  FAIL: no masked github.token input in the settings panel\n"; $bad++; $shapeBad++;
 }
-if ($shapeBad === 0) echo "  ok (per-type release ages, monthly offered, presets rounded and in sync, custom default valid, section order, token masked, coffee stub, dirty state)\n";
+if ($shapeBad === 0) echo "  ok (per-type release ages, monthly offered, presets rounded and in sync, custom default valid, section order, token masked, dirty state)\n";
 
 echo "== default-settings.json sanity ==\n";
 $d = threeu_json_read($ROOT . '/source/default-settings.json');
-$expectKeys = ['version', 'plugins', 'containers', 'schedule', 'autoUpdate', 'notify', 'releaseAge', 'github'];
+$expectKeys = ['version', 'plugins', 'containers', 'schedule', 'autoUpdate', 'notify', 'releaseAge', 'github', 'dockerhub'];
 if (!is_array($d)) { echo "  FAIL: unparseable\n"; $bad++; }
 else {
     $missing = array_diff($expectKeys, array_keys($d));

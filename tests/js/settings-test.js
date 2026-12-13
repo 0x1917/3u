@@ -2,12 +2,12 @@
  * Render/behaviour harness for threeu-settings.js: loads the real module
  * against a stub DOM, a stub jQuery and a canned data plane, then asserts what
  * the settings panel actually does —
- *   - the schedule section leads and the GitHub API section comes last,
+ *   - the schedule section leads and the API Tokens section comes last,
  *   - every setting subtext is emitted inside its KEY cell (not under the value),
  *   - the frequency option reads 'Custom' and the bitmask sentence is gone,
  *   - the schedule presets are the rounded lines the backend ships,
- *   - the buy-me-a-coffee stub is rendered once, in its own centered row above
- *     the save bar, and the Save settings button (with the unsaved-changes
+ *   - the buy-me-a-coffee stub is not in the form (it lives in the page header),
+ *     and the Save settings button (with the unsaved-changes
  *     note) closes the page in that centered bar,
  *   - the save button floats at the viewport foot while the form is dirty and
  *     the page foot is off screen, centred on its bar, exactly like the
@@ -339,10 +339,10 @@ ok(html.indexOf('data-path="github.token"') > html.indexOf('data-path="releaseAg
 ok(/data-tu-bit="1"/.test(html) && /data-tu-bit="4"/.test(html),
   'the delivery checkboxes render');
 ok(hintsUnderKeys(html), 'every setting subtext is rendered inside its key cell');
-ok(/API token<span class="thu-hint">/.test(html), 'the GitHub key carries its subtext under the key');
+ok(/GitHub Token<span class="thu-hint">/.test(html), 'the GitHub key carries its subtext under the key');
 const legends = (html.match(/<legend>[^<]*<\/legend>/g) || []).map((l) => l.replace(/<\/?legend>/g, ''));
-ok(legends.join('|') === 'Schedule|Auto-updates|Notifications|GitHub API',
-  'Schedule leads and GitHub API closes the panel');
+ok(legends.join('|') === 'Schedule|Auto-updates|Notifications|API Tokens',
+  'Schedule leads and API Tokens closes the panel');
 ok(/data-path="releaseAge\.pluginMinDays"/.test(html) && /data-path="releaseAge\.imageMinDays"/.test(html),
   'the panel renders one release-age control per item type');
 
@@ -371,11 +371,11 @@ ok(html.indexOf('Disable auto-updates for major version releases (e.g. 2.x → 3
   'the major-version gate states what it disables and what it applies to');
 ok(html.indexOf('Leave a new major version') < 0,
   'and the old "leave it for you to update by hand" sentence is gone');
-ok(html.indexOf('Same as the above') >= 0,
+ok(html.indexOf('Same as above') >= 0,
   'the image age row refers back to the plugin one');
 ok(html.indexOf('How many days old a given image release') < 0,
   'and its old sentence is gone');
-ok(html.indexOf('How many days old a given plugin release must be before it can qualify for auto-updates. 0 means no wait.') >= 0,
+ok(html.indexOf('The number of days since a plugin&#39;s release before it can qualify for an auto-update') >= 0,
   'the plugin age row still explains its own entry');
 
 ok(/data-path="notify.enabled"/.test(html), 'one switch carries every notification');
@@ -413,7 +413,7 @@ ok(deliverRow.indexOf('> Browser<') < deliverRow.indexOf('> Email<')
 /* The test button lives inside the Notifications section
    it exercises, not a button row at the foot. */
 const notesLegendAt = html.indexOf('<legend>Notifications</legend>');
-const ghLegendAt = html.indexOf('<legend>GitHub API</legend>');
+const ghLegendAt = html.indexOf('<legend>API Tokens</legend>');
 const testNotifyAt = html.indexOf('data-tu-testnotify');
 ok(testNotifyAt > notesLegendAt && testNotifyAt < ghLegendAt,
   'the test notification button sits inside the Notifications section');
@@ -431,8 +431,8 @@ ok(html.indexOf('docs.github.com') !== -1 && html.indexOf('docs.github.com') > h
 
 /* The reference is part of the API token HELPER TEXT, not a
    line of its own under the field, and the URL is never printed as text. */
-const tokenRow = (html.match(/<label data-tu-key="API token">[\s\S]*?<\/label>/) || [])[0] || '';
-ok(tokenRow !== '', 'the API token row renders its key cell');
+const tokenRow = (html.match(/<label data-tu-key="GitHub Token">[\s\S]*?<\/label>/) || [])[0] || '';
+ok(tokenRow !== '', 'the GitHub Token row renders its key cell');
 const tokenHint = (tokenRow.match(/<span class="thu-hint">[\s\S]*?<\/span>/) || [])[0] || '';
 ok(ghDoc !== '' && tokenHint.indexOf(ghDoc) !== -1,
   'the rate-limit hyperlink is inside the API token subtext');
@@ -440,6 +440,26 @@ let visibleText = html, prevText;
 do { prevText = visibleText; visibleText = visibleText.replace(/<[^>]*>/g, ''); } while (visibleText !== prevText);
 ok(visibleText.indexOf('https://') === -1 && visibleText.indexOf('docs.github.com') === -1,
   'no raw URL is left in the rendered settings text');
+
+/* The Docker Hub Token row mirrors GitHub's: a write-only field with the Docker
+   Hub rate-limit reference in its helper text, listed after GitHub Token. */
+ok(/data-path="dockerhub\.token"/.test(html), 'the Docker Hub Token control rendered');
+ok(/data-path="dockerhub\.username"/.test(html), 'the Docker Hub Username control rendered');
+ok(html.indexOf('data-path="dockerhub.username"') < html.indexOf('data-path="dockerhub.token"'),
+  'Docker Hub Username sits before its token');
+ok(html.indexOf('data-path="github.token"') > html.indexOf('data-path="dockerhub.token"'),
+  'GitHub Token follows the Docker Hub pair in the section');
+const dhRow = (html.match(/<label data-tu-key="Docker Hub Token">[\s\S]*?<\/label>/) || [])[0] || '';
+ok(dhRow !== '', 'the Docker Hub Token row renders its key cell');
+ok(/100 requests per 6 hours/.test(html), 'the Docker Hub subtext states the unauthenticated pull limit');
+const dhDoc = (html.match(/<a [^>]*href="https:\/\/docs\.docker\.com\/docker-hub\/usage\/pulls\/"[^>]*>[^<]*<\/a>/) || [])[0] || '';
+ok(dhDoc !== '', 'the Docker Hub subtext links to the pulls doc');
+ok(/\starget="_blank"/.test(dhDoc) && /rel="noopener noreferrer"/.test(dhDoc),
+  'and the Docker Hub link opens in a new tab without leaking the opener');
+ok(/Personal access tokens > Generate new token \(default settings\)/.test(html),
+  'the Docker Hub subtext tells the user how to mint a token');
+ok(/GitHub > Settings > Developer Settings > Personal access tokens > Fine-grained tokens > Generate new token \(default settings\)/.test(html),
+  'the GitHub Token subtext tells the user how to mint a token');
 
 // the default cron is the rounded preset line
 eq('0 3 * * 0', shipped.api.presets.weekly, 'the weekly preset is the rounded 03:00 line');
@@ -625,28 +645,15 @@ customBoot.changeCron(box0);
 eq('15 3 * * *', customField.value, 'editing one box rewrites the line');
 eq(true, customBoot.dirty.flag, 'and marks the page dirty');
 
-// buy-me-a-coffee stub
-eq(1, (html.match(/data-tu-coffee="stub"/g) || []).length, 'one buy-me-a-coffee stub button rendered');
-eq(1, (html.match(/class="threeu-donate threeu-donate--left"/g) || []).length,
-  'one donation row on this page, left-aligned with the form');
-ok(/<a class="thu-btn thu-coffee"[^>]*href="https:\/\/www\.buymeacoffee\.com\/0x1917"/.test(html),
-  'the button points at the project Buy Me a Coffee page');
-ok(/thu-coffee[^>]*target="_blank"[^>]*rel="noopener noreferrer"/.test(html),
-  'the donation link opens in a new tab without a referrer');
-ok(/<i class="fa fa-coffee"><\/i> Buy me a coffee/.test(html), 'the stub carries its label and glyph');
-/* The stub and the Save settings button swapped places. The stub
-   keeps its own donation row ABOVE the save bar, left-aligned on this page;
-   the primary action closes the page in the centred save bar, with the
+// the buy-me-a-coffee stub moved to the page header (static markup in
+// ThreeUSettings.page), so the form itself no longer renders one
+eq(0, (html.match(/data-tu-coffee="stub"/g) || []).length,
+  'the form no longer renders the buy-me-a-coffee stub (it lives in the header)');
+ok(html.indexOf('threeu-donate') === -1,
+  'and there is no donation row left in the form');
+/* the primary action closes the page in the centred save bar, with the
    unsaved-changes note stacked under it. */
-const coffeeAt = html.indexOf('data-tu-coffee');
 const saveMsgAt = html.indexOf('data-tu-savemsg');
-const donateAt = html.indexOf('<div class="threeu-donate threeu-donate--left">');
-ok(html.indexOf('<div class="threeu-donate threeu-donate--left"><a class="thu-btn thu-coffee"') >= 0,
-  'the stub is the direct content of its own donation row');
-ok(coffeeAt >= 0 && donateAt >= 0 && coffeeAt > donateAt,
-  'the stub sits inside its donation row');
-ok(saveMsgAt >= 0 && coffeeAt < saveMsgAt,
-  'the coffee stub comes first now — the primary action follows it');
 ok(html.indexOf('<div class="threeu-footbar threeu-savebar" id="threeu-savebar">') >= 0,
   'the Save settings button closes the page in the centred save bar');
 ok(saveMsgAt > html.indexOf('id="threeu-savebar"'),
@@ -703,8 +710,8 @@ eq('********', token.attributes.placeholder || '',
   'a stored token shows the asterisk mask, not a sentence');
 ok(/a token is saved/i.test(page.root.innerHTML) === false,
   'no "a token is saved" wording survives in the panel');
-ok(/A saved token is replaced when you type a new one\./.test(page.root.innerHTML),
-  'the subtext carries what typing into the field does');
+ok(page.root.innerHTML.indexOf('A saved token is replaced') === -1,
+  'the "A saved token" note is gone from the panel');
 token.value = '   ';
 page.change(token);
 eq(false, page.dirty.flag, 'whitespace alone in the token field is not a change');

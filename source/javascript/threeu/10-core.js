@@ -135,6 +135,7 @@
     save: function (s, opts) {
       var body = { settings: s };
       if (opts && opts.clearToken) { body.clearToken = true; }
+      if (opts && opts.clearDockerhubToken) { body.clearDockerhubToken = true; }
       var d = api('save-settings', body);
       d.done(function () { state.settings = s; });
       return d.promise();
