@@ -77,6 +77,7 @@ every run and flash wears with each write.
 | `/usr/local/emhttp/state/plugins/3u/cache.json`          | Release-note and registry cache                                | RAM, kept across a clean reboot |
 | `/usr/local/emhttp/state/plugins/3u/announced.json`      | Updates already notified                                       | RAM, kept across a clean reboot |
 | `/usr/local/emhttp/state/plugins/3u/image-versions.json` | The version that names each installed container build          | RAM, kept across a clean reboot |
+| `/usr/local/emhttp/state/plugins/3u/github-token.json`   | GitHub's last answer on the token (a hash, never the token)    | RAM, kept across a clean reboot |
 | `/usr/local/emhttp/state/plugins/3u/notify-sig.json`     | The last automatic-update and failure notices, to skip repeats | RAM                             |
 | `/usr/local/emhttp/state/plugins/3u/cache.json.lock`     | Cache write lock                                               | RAM                             |
 | `/usr/local/emhttp/state/plugins/3u/3u.lock`             | Run lock                                                       | RAM                             |

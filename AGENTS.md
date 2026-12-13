@@ -34,19 +34,20 @@ schedule. It ships as a `.plg` manifest and a `.txz` package, and is public.
 | `tools/`         | Dev PHP provisioning and deploy scripts                                                                                                           |
 | `docs/`          | User and developer docs                                                                                                                           |
 
-| Class           | Responsibility                                   |
-| --------------- | ------------------------------------------------ |
-| `helpers.php`   | Paths, atomic JSON, lock, fetch, logging         |
-| `Version.php`   | Parse, compare, and rank versions                |
-| `Policy.php`    | The decision table: flagged, held, auto-eligible |
-| `Config.php`    | Settings load, merge, validate, save             |
-| `Cron.php`      | Cron validation and installation                 |
-| `Inventory.php` | Plugins, containers, image data                  |
-| `Changelog.php` | Release notes and the cache                      |
-| `Registry.php`  | Registry versions, build dates, digest lookups   |
-| `Check.php`     | The check pipeline and automatic phase           |
-| `Updater.php`   | Update execution and the automatic plan          |
-| `Notify.php`    | Notifications                                    |
+| Class             | Responsibility                                              |
+| ----------------- | ----------------------------------------------------------- |
+| `helpers.php`     | Paths, atomic JSON, lock, fetch, logging                    |
+| `Version.php`     | Parse, compare, and rank versions                           |
+| `Policy.php`      | The decision table: flagged, held, auto-eligible            |
+| `Config.php`      | Settings load, merge, validate, save                        |
+| `Cron.php`        | Cron validation and installation                            |
+| `Inventory.php`   | Plugins, containers, image data                             |
+| `Changelog.php`   | Release notes and the cache                                 |
+| `Registry.php`    | Registry versions, build dates, digest lookups              |
+| `Check.php`       | The check pipeline and automatic phase                      |
+| `Updater.php`     | Update execution and the automatic plan                     |
+| `Notify.php`      | Notifications                                               |
+| `GithubToken.php` | What GitHub says about the token: expiry, scopes, reminders |
 
 ## Loop
 

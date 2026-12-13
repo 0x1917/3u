@@ -20,6 +20,10 @@ final class Check {
     private $fetcher;
     /** The GitHub API token from settings; empty = anonymous. */
     private string $token;
+    // when the token above was read: a status another token got after this is newer than this run's answer
+    private int $tokenReadAt;
+    /** This run's /rate_limit probe got a 401: already recorded and notified. */
+    private bool $tokenProbeRejected = false;
     /** The Docker Hub token from settings; empty = anonymous pulls. */
     private string $dockerhubToken = '';
     /** The Docker Hub username the token belongs to; Docker Hub auth needs both. */
@@ -39,6 +43,7 @@ final class Check {
         $this->config = new Config($this->paths['defaultsFile'], $this->paths['settingsFile']);
         $cfg = $this->config->load();
         $this->token = (string)($cfg['github']['token'] ?? '');
+        $this->tokenReadAt = time();
         $this->dockerhubToken = (string)($cfg['dockerhub']['token'] ?? '');
         $this->dockerhubUsername = (string)($cfg['dockerhub']['username'] ?? '');
         $this->changelog = new Changelog($pathOverrides, $fetcher, $this->token, $transport);
@@ -197,6 +202,9 @@ final class Check {
             return 4;
         }
 
+        // what GitHub says about the token; after a 401 the run reads without it
+        $this->refreshToken($settings);
+
         // a long silent run reads as hung: each phase announces itself
         // Plugins phase
         $installed = $this->inventory->plugins();
@@ -244,6 +252,12 @@ final class Check {
         if ($warmed > 0) {
             threeu_log('info', 'changelog cache warmed for ' . $warmed
                 . ' container' . ($warmed === 1 ? '' : 's') . ' with an update available');
+        }
+        // a 401 to a release-notes read after the probe passed: the same verdict
+        if ($this->changelog->tokenRejected() && !$this->tokenProbeRejected) {
+            $gt = new GithubToken($this->paths, $this->transport);
+            $gt->recordRejected($this->token, time());
+            $gt->notifyDue($this->token, new Notify($settings, null, null, $this->paths), $settings, time());
         }
         // the run's verdict in one line
         threeu_log('info', self::detectedSummary($state));
@@ -314,22 +328,52 @@ final class Check {
         return $this->networkUp();
     }
 
-    /**
-     * How the GitHub API sees the configured token, via the same budget-free
-     * /rate_limit probe. Returns [ok, message]: ok is null when the token is unset
-     * (it is optional) or the probe is unreachable (neither is a token verdict),
-     * true when the token authenticates, and false when GitHub rejects it.
-     */
-    public function selftestToken(): array {
-        if ($this->token === '') return [null, 'not set (anonymous, 60/hr)'];
-        $res = $this->fetcher !== null
+    /** One /rate_limit answer for the token: it costs no rate limit, and its headers carry expiry and scopes. */
+    private function probeToken() {
+        return $this->fetcher !== null
             ? ($this->fetcher)(self::PROBE_URL)
             : threeu_fetch(self::PROBE_URL, 5, 1048576, $this->token, $this->transport);
-        if ($res === false) return [null, 'unreachable'];
+    }
+
+    /**
+     * Ask GitHub about the token once per check and keep the answer for the
+     * page: a 401 drops the token for this run (one warning, one notice), and an
+     * expiry inside the reminder window sends the reminder once.
+     */
+    private function refreshToken(array $settings): void {
+        if ($this->token === '') return;
+        $now = time();
+        $gt = new GithubToken($this->paths, $this->transport);
+        $st = $gt->record($this->token, GithubToken::fromProbe($this->probeToken(), $now), $now, $this->tokenReadAt);
+        if (($st['result'] ?? '') === 'rejected') {
+            $this->tokenProbeRejected = true;
+            $this->changelog->dropToken();
+        }
+        $gt->notifyDue($this->token, new Notify($settings, null, null, $this->paths), $settings, $now);
+    }
+
+    /**
+     * How the GitHub API sees the configured token, via the same budget-free
+     * /rate_limit probe. Returns [ok, message, warnings]: ok is null when the
+     * token is unset (it is optional) or the probe is unreachable (neither is a
+     * token verdict), true when the token authenticates, and false when GitHub
+     * rejects it. The message adds the expiry; warnings name every classic scope
+     * 3U does not need.
+     */
+    public function selftestToken(): array {
+        if ($this->token === '') return [null, 'not set (anonymous, 60/hr)', []];
+        $res = $this->probeToken();
+        if ($res === false) return [null, 'unreachable', []];
         $code = (int)($res['code'] ?? 0);
-        if ($code === 401 || $code === 403) return [false, 'rejected (HTTP ' . $code . ')'];
-        if ($code !== 200) return [false, 'HTTP ' . $code];
-        return [true, 'OK'];
+        if ($code === 401 || $code === 403) return [false, 'rejected (HTTP ' . $code . ')', []];
+        if ($code !== 200) return [false, 'HTTP ' . $code, []];
+        $st = GithubToken::fromProbe($res, time());
+        $expiry = $st['expiry'] === 'never' ? 'never expires'
+            : ($st['expiry'] === 'date' ? 'expires ' . gmdate('Y-m-d', (int)$st['expires']) . ' ('
+                . GithubToken::daysLeft((int)$st['expires'], time()) . ' days left)' : 'expiry unknown');
+        $warn = array_map(fn ($w) => 'scope ' . $w, GithubToken::scopeWarnings($st['scopes']));
+        if ($warn) $warn[] = GithubToken::SCOPE_FIX;
+        return [true, 'OK, ' . $expiry, $warn];
     }
 
     /**

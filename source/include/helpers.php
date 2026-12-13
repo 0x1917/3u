@@ -27,6 +27,8 @@ function threeu_paths(array $overrides = []): array {
         'ledgerFile'   => THREEU_STATE_DIR . '/announced.json',
         // the names of installed builds, which their tags may no longer carry (ImageVersions)
         'imageVersionsFile' => THREEU_STATE_DIR . '/image-versions.json',
+        // what GitHub said about the saved token (expiry, scopes, reminders sent); never the token
+        'tokenStatusFile' => THREEU_STATE_DIR . '/github-token.json',
         'runner'       => THREEU_PLUGIN_DIR . '/scripts/3u',
         // update_container's own pull, run first so a refused pull keeps its reason
         'pullImage'    => THREEU_PLUGIN_DIR . '/scripts/pull-image',
@@ -64,7 +66,8 @@ function threeu_paths(array $overrides = []): array {
     // a redirected state dir takes its derived files with it (the tests' scratch trees)
     if (isset($overrides['stateDir'])) {
         $dir = rtrim((string)$overrides['stateDir'], '/');
-        $overrides += ['ledgerFile' => $dir . '/announced.json', 'imageVersionsFile' => $dir . '/image-versions.json'];
+        $overrides += ['ledgerFile' => $dir . '/announced.json', 'imageVersionsFile' => $dir . '/image-versions.json',
+                       'tokenStatusFile' => $dir . '/github-token.json'];
     }
     return array_merge($paths, $overrides);
 }

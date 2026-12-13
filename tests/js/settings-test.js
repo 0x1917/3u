@@ -176,6 +176,7 @@ function boot(userSettings, extra) {
       removeClass() { return s; },
       val(v) { if (v === undefined) { return list.length ? list[0].val() : undefined; } list.forEach((el) => el.val(v)); return s; },
       text(v) { if (v !== undefined) { list.forEach((el) => { el.textContent = v; }); } return s; },
+      html(v) { if (v === undefined) { return list.length ? list[0].innerHTML : undefined; } list.forEach((el) => { el.innerHTML = String(v); }); return s; },
       on() { list.forEach((el) => el.on.apply(el, arguments)); return s; },
       off() { return s; },
       find() { return s; }
@@ -273,7 +274,7 @@ function boot(userSettings, extra) {
   const api = new Function('window', 'document', src + '\n;return window.ThreeUSettings;')(windowStub, documentStub);
 
   return {
-    api, root, registry, dirty, notify, sent, settingsCalls, DEFAULTS, windowHandlers,
+    api, root, registry, dirty, notify, sent, settingsCalls, DEFAULTS, windowHandlers, ThreeU,
     /* fire a delegated change on one control, as the page wiring does: the
        generic [data-path] handler first, then the control's own handler
        (the schedule picker redraws its boxes there) */
@@ -866,6 +867,53 @@ ok(!('mode' in savedShape.plugins) && !('selected' in savedShape.plugins),
   'a save carries no plugin track list');
 ok(!('mode' in savedShape.containers) && !('selected' in savedShape.containers),
   'a save carries no container track list');
+
+// ============================================================ GitHub token status
+/* What GitHub said about the saved token shows under the field: the line, the
+   reason to set an expiry, and one item per scope 3U does not need. Text from
+   the backend is escaped; nothing here ever holds the token. */
+{
+  const tok = boot(deepClone(DEFAULTS)).api;
+  eq('', tok.tokenStatusHtml(null), 'no status: nothing under the field');
+  const scopes = tok.tokenStatusHtml({ state: 'warn', line: 'Token works: 5,000 requests an hour; never expires.',
+    advice: 'Consider a token with an expiry <b>', scopeWarnings: ['public_repo: write access', 'repo: <all>'],
+    scopeFix: '3U needs none of these; a classic token with no scopes ticked is enough.' });
+  ok(scopes.indexOf('data-tu-tokenstatus="warn"') >= 0 && scopes.indexOf('thu-warn') >= 0, 'a warning reads as a warning');
+  eq(2, (scopes.match(/<li>/g) || []).length, 'one list item per extra scope');
+  ok(scopes.indexOf('&lt;all&gt;') >= 0 && scopes.indexOf('&lt;b&gt;') >= 0, 'backend text is escaped');
+  ok(scopes.indexOf('no scopes ticked is enough') >= 0, 'the fix follows the list');
+  const none = tok.tokenStatusHtml({ state: 'ok', line: 'Token works.', scopeWarnings: [] });
+  ok(none.indexOf('<ul') < 0, 'no extra scope: no list');
+  eq('<i class="fa fa-check thu-ok"></i> saved', tok.savedHtml({ tokenChecked: false, tokenStatus: { state: 'ok', line: 'x' } }),
+    'a save that kept the token says only "saved"');
+  const rej = tok.savedHtml({ tokenChecked: true, tokenStatus: { state: 'error', line: 'GitHub rejected this token (HTTP 401).' } });
+  ok(rej.indexOf('thu-err') >= 0 && rej.indexOf('HTTP 401') >= 0, 'a new token that GitHub refuses says so at once');
+  const reminder = boot(deepClone(DEFAULTS));
+  const rp = reminder.registry.find((e) => e.attributes['data-path'] === 'github.remindPercent');
+  ok(!!rp && rp.attributes.min === '1' && rp.attributes.max === '50', 'the reminder box takes 1-50');
+
+  /* a save whose only news is GitHub's answer redraws the status under the
+     field, not the form: an edit typed while the save was in flight stays */
+  const inflight = boot(deepClone(DEFAULTS), { tokenSet: true, tokenStatus: { state: 'ok', line: 'Token works: old.' } });
+  let pending = null;
+  inflight.ThreeU.settings.save = function () { pending = Deferred(); return pending.promise(); };
+  const slot0 = inflight.byAttr('data-tu-tokenstatus-slot');
+  ok(!!slot0 && slot0.innerHTML === '' && /Token works: old/.test(inflight.root.innerHTML), 'the status sits in its own slot');
+  const btn = inflight.byAttr('data-tu-save');
+  btn.__handlers.click.call(btn);
+  const typed = inflight.byPath('releaseAge.pluginMinDays');
+  typed.value = '77';
+  inflight.change(typed);
+  pending.resolve({ cronActive: null, tokenSet: true, dockerhubTokenSet: false,
+    tokenStatus: { state: 'error', line: 'GitHub rejected this token (HTTP 401).' } });
+  ok(inflight.byPath('releaseAge.pluginMinDays') === typed && typed.value === '77',
+    'a new answer about the same token keeps an edit made during the save');
+  ok(/HTTP 401/.test(inflight.byAttr('data-tu-tokenstatus-slot').innerHTML), 'and the slot shows the new answer');
+  const posted = [];
+  inflight.ThreeU.settings.save = function (s2) { posted.push(s2); const d = Deferred(); d.resolve({ cronActive: null, tokenSet: true }); return d.promise(); };
+  btn.__handlers.click.call(btn);
+  eq(77, posted.length ? posted[0].releaseAge.pluginMinDays : null, 'and the next save sends that edit');
+}
 
 if (failures.length) {
   failures.forEach((f) => console.error('  FAIL: ' + f));

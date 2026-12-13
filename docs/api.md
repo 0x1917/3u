@@ -47,6 +47,7 @@ Returns the state document. No input.
 | `plugins`         | array           | One row per installed plugin                                                                                                |
 | `containers`      | array           | One row per detected container                                                                                              |
 | `settingsWarning` | string or null  | A settings-file warning                                                                                                     |
+| `tokenAlert`      | object or null  | `{state, line}` when the saved GitHub token needs action: rejected, expired, or inside the reminder window. Never the token |
 
 #### Rows
 
@@ -119,14 +120,15 @@ the image names no repository path.
 
 ### `get-settings`
 
-| Field               | Meaning                                                                        |
-| ------------------- | ------------------------------------------------------------------------------ |
-| `settings`          | The active settings, with `github.token` and `dockerhub.token` always `""`     |
-| `tokenSet`          | A GitHub token is stored. No endpoint returns the token itself                 |
-| `dockerhubTokenSet` | A Docker Hub token is stored                                                   |
-| `defaults`          | The shipped defaults                                                           |
-| `cronActive`        | The active cron expression, or null (null when the schedule is off or invalid) |
-| `warnings`          | Settings warnings, including a corrupt file                                    |
+| Field               | Meaning                                                                                                                                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings`          | The active settings, with `github.token` and `dockerhub.token` always `""`                                                                                                                    |
+| `tokenSet`          | A GitHub token is stored. No endpoint returns the token itself                                                                                                                                |
+| `dockerhubTokenSet` | A Docker Hub token is stored                                                                                                                                                                  |
+| `tokenStatus`       | What GitHub last said about the saved GitHub token (`state`, `line`, `advice`, `scopeWarnings`, `scopeFix`, `expires`, `daysLeft`, `remindDays`), or null when none is saved. Never the token |
+| `defaults`          | The shipped defaults                                                                                                                                                                          |
+| `cronActive`        | The active cron expression, or null (null when the schedule is off or invalid)                                                                                                                |
+| `warnings`          | Settings warnings, including a corrupt file                                                                                                                                                   |
 
 ### `save-settings`
 
@@ -136,7 +138,9 @@ Input: `settings` and optionally `clearToken` / `clearDockerhubToken`.
 line is reinstalled (or removed, when the preset is `off`) when the schedule
 changed. An empty `github.token` or `dockerhub.token` keeps the stored token, a
 non-empty one replaces it, and `clearToken` / `clearDockerhubToken` removes it.
-`dockerhub.username` is an ordinary field.
+`dockerhub.username` is an ordinary field. A new GitHub token is tried at once
+against `/rate_limit`: `tokenChecked` says it was, and `tokenStatus` carries the
+answer, as in `get-settings`.
 
 ```json
 { "ok": true, "data": { "cronActive": "0 3 * * 0", "tokenSet": true, "dockerhubTokenSet": true } }

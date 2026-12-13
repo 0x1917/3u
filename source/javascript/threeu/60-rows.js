@@ -506,6 +506,25 @@
       }
     }
     renderOthersBanner(s);
+    renderTokenBanner(s);
+  }
+
+  /* The saved GitHub token needs action (rejected, expired, or inside the
+     reminder window): shown whether or not notifications are on, because a
+     notification can be missed or turned off. */
+  function tokenBannerHtml(s) {
+    var a = s && s.tokenAlert;
+    if (!a || !a.line) { return ''; }
+    return esc(a.line) + ' Save a new one in <a href="/ThreeUSettings">3U Settings</a> under API Tokens.';
+  }
+
+  function renderTokenBanner(s) {
+    var banner = document.getElementById('threeu-token-banner');
+    if (!banner || typeof banner.getElementsByClassName !== 'function') { return; }
+    var html = tokenBannerHtml(s);
+    var text = banner.getElementsByClassName('thu-banner-text')[0];
+    if (text && text.innerHTML !== html) { text.innerHTML = html; }
+    banner.style.display = html === '' ? 'none' : '';
   }
 
   /* Every other tool that checks or updates what 3U handles, while it is on: each

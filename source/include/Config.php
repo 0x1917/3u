@@ -128,7 +128,10 @@ final class Config {
         }
 
         // credential sections: '' means none; only single-line strings. Docker Hub
-        // authenticates as Basic username:token, so it takes a username too.
+        // authenticates as Basic username:token, so it takes a username too. The
+        // GitHub section also holds the token's expiry reminder (percent of its
+        // lifetime left, 1-50), an integer.
+        $extraKeys = ['github' => ['remindPercent'], 'dockerhub' => []];
         foreach (['github', 'dockerhub'] as $tk) {
             $sec = $s[$tk] ?? [];
             if (!is_array($sec)) {
@@ -143,7 +146,11 @@ final class Config {
                 elseif (preg_match('/[\r\n\0]/', $v)) $e["$tk.$f"] = 'must be a single line';
             }
             foreach (array_keys($sec) as $sk) {
-                if (!in_array($sk, $fields, true)) $e["$tk.$sk"] = 'unknown key';
+                if (!in_array($sk, $fields, true) && !in_array($sk, $extraKeys[$tk], true)) $e["$tk.$sk"] = 'unknown key';
+            }
+            if ($tk === 'github' && array_key_exists('remindPercent', $sec)) {
+                $rp = $sec['remindPercent'];
+                if (!is_int($rp) || $rp < 1 || $rp > 50) $e['github.remindPercent'] = 'must be 1-50';
             }
         }
 

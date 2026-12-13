@@ -199,6 +199,22 @@ final class GithubTokenTest {
         T::eq(null, $ok4, 'an unreachable probe is neutral');
         T::ok(str_contains($msg4, 'unreachable'), 'and says unreachable');
 
+        // the expiry and each classic scope 3U does not need: warnings, not a failure
+        $exp = gmdate('Y-m-d H:i:s', time() + 40 * 86400 + 3600) . ' UTC';
+        $scoped = new Check(['defaultsFile' => $defaultsFile, 'settingsFile' => $settingsFile],
+            null, fn (string $url) => ['body' => '{"resources":{"core":{"limit":5000}}}', 'code' => 200,
+                'headers' => ['github-authentication-token-expiration' => $exp, 'x-oauth-scopes' => 'repo, workflow']]);
+        [$ok5, $msg5, $warn5] = $scoped->selftestToken();
+        T::eq(true, $ok5, 'a token with extra scopes still passes');
+        T::ok(str_contains($msg5, 'expires ' . substr($exp, 0, 10) . ' (40 days left)'), 'the message adds the expiry');
+        T::eq(3, count($warn5), 'one warning per extra scope, then the fix');
+        T::ok(str_starts_with($warn5[0], 'scope repo: '), 'each names the scope');
+        $never = new Check(['defaultsFile' => $defaultsFile, 'settingsFile' => $settingsFile],
+            null, fn (string $url) => ['body' => '{}', 'code' => 200, 'headers' => ['x-oauth-scopes' => '']]);
+        [$ok6, $msg6, $warn6] = $never->selftestToken();
+        T::eq([true, true, []], [$ok6, str_contains($msg6, 'never expires'), $warn6],
+            'no expiry header: never expires; no scopes: no warning');
+
         threeu_rrmdir($dir);
     }
 

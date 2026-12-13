@@ -228,6 +228,7 @@
     fmt: fmt,
     rowsForView: rowsForView,
     othersBannerHtml: othersBannerHtml,
+    tokenBannerHtml: tokenBannerHtml,
     VIEWS: VIEWS,
     /* type accepts plugin(s)/container(s); the row comes from the current status */
     setIgnored: function (type, id, ignored) {

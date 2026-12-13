@@ -1210,6 +1210,13 @@ pre.threeu-changelog a:hover,
 
 .thu-ok { color: var(--tu-green); }
 .thu-warn { color: var(--tu-amber); }
+.thu-err { color: var(--tu-red); }
+
+/* what GitHub said about the saved token, under its field */
+.threeu-settings .thu-token-status { margin-top: 6px; max-width: 560px; }
+.threeu-settings .thu-token-status > span { display: block; margin-top: 2px; }
+.threeu-settings ul.thu-token-scopes { margin: 2px 0 2px 18px; padding: 0; }
+.threeu-settings .thu-token-note { color: var(--tu-fg-dim); font-size: 12px; }
 
 /* Misc */
 

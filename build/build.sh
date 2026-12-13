@@ -58,6 +58,7 @@ CORE=(
   usr/local/emhttp/plugins/3u/include/ImageVersions.php
   usr/local/emhttp/plugins/3u/include/Updater.php
   usr/local/emhttp/plugins/3u/include/Notify.php
+  usr/local/emhttp/plugins/3u/include/GithubToken.php
   usr/local/emhttp/plugins/3u/include/Cron.php
   usr/local/emhttp/plugins/3u/scripts/3u
   usr/local/emhttp/plugins/3u/scripts/pull-image
