@@ -1,0 +1,46 @@
+# Shared CI setup: verify the runner toolchain and restore the provisioned PHP.
+# This is a composite action (not a reusable workflow) so every step runs on the
+# calling job's runner and the cache stays local to the job that consumes it.
+#
+# `actions/checkout` is deliberately NOT here: a local action is resolved from
+# the checked-out workspace at run time, so checkout must run as a step in the
+# job before this action is referenced.
+#
+# `defaults.run.shell` does not cross into a composite action, so each `run`
+# step declares its own shell.
+#
+# The cache action is pinned to a commit SHA for the same reason the workflows
+# are (see the "workflow action pins" check in tests/run.php).
+
+name: Provision 3U CI
+description: Verify the runner toolchain and restore the provisioned PHP
+
+inputs:
+  assert-toolchain:
+    description: Fail unless the runner has every tool the tests need.
+    required: false
+    default: 'true'
+  cache-php:
+    description: Restore the provisioned PHP from the cache.
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - name: Assert runner toolchain
+      if: inputs['assert-toolchain'] == 'true'
+      shell: bash
+      run: |
+        missing=0
+        for t in bash make curl grep cut sort dpkg tar xz sha256sum node; do
+          command -v "$t" >/dev/null 2>&1 || { echo "MISSING tool: $t"; missing=1; }
+        done
+        [ "$missing" = 0 ]
+
+    - name: Cache provisioned PHP
+      if: inputs['cache-php'] == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: tools/php-root
+        key: php-root-${{ hashFiles('tools/provision-php.sh') }}

@@ -340,15 +340,21 @@ echo "== workflow action pins ==\n";
 /* A third-party action named by tag runs whatever that tag points at TODAY, so
    the code executing in the job is not fixed by this repository's content. Pin
    every `uses:` to a 40-character commit SHA. A local action (./path) is part
-   of this tree and needs no pin. */
+   of this tree and needs no pin. Composite actions under .github/actions/ use
+   the same `uses:` lines, so they are scanned too. */
 $wfBad = 0;
-foreach (glob($ROOT . '/.github/workflows/*.yml') ?: [] as $wf) {
+$wfFiles = array_merge(
+    glob($ROOT . '/.github/workflows/*.yml') ?: [],
+    glob($ROOT . '/.github/actions/*/action.yml') ?: [],
+    glob($ROOT . '/.github/actions/*/action.yaml') ?: []
+);
+foreach ($wfFiles as $wf) {
     foreach (file($wf, FILE_IGNORE_NEW_LINES) ?: [] as $ln => $line) {
         if (!preg_match('/^\s*(?:-\s*)?uses:\s*(\S+)/', (string)$line, $m)) continue;
         $ref = $m[1];
         if (str_starts_with($ref, './') || str_starts_with($ref, 'docker://')) continue;
         if (!preg_match('~^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[^@]+)?@[0-9a-f]{40}$~', $ref)) {
-            echo "  FAIL " . basename($wf) . ':' . ($ln + 1) . ": {$ref} is not pinned to a commit SHA\n";
+            echo "  FAIL " . substr($wf, strlen($ROOT) + 1) . ':' . ($ln + 1) . ": {$ref} is not pinned to a commit SHA\n";
             $wfBad++;
         }
     }

@@ -1,9 +1,14 @@
 # The workflow pins every action to a commit SHA (`make lint` enforces it), so
 # nothing moves on its own: Dependabot proposes the new SHA and version comment.
+# `directories` lists the workflows and the composite actions under
+# .github/actions/; a bare `directory: /` would scan only .github/workflows and
+# a root action.yml, leaving composite-action pins to drift.
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/*
     schedule:
       interval: weekly
     groups:

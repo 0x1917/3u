@@ -35,43 +35,53 @@ defaults:
   run:
     shell: bash
 
+# lint runs first; test-php and test-js run in parallel after it; build runs
+# last, after all three. Each job reports its own status check on the PR, so a
+# failure is visible without opening logs.
 jobs:
-  check:
-    name: check
+  lint:
+    name: lint
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Assert runner toolchain
-        run: |
-          missing=0
-          for t in bash make curl grep cut sort dpkg tar xz sha256sum node; do
-            command -v "$t" >/dev/null 2>&1 || { echo "MISSING tool: $t"; missing=1; }
-          done
-          [ "$missing" = 0 ]
-      - name: Cache provisioned PHP
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: tools/php-root
-          key: php-root-${{ hashFiles('tools/provision-php.sh') }}
+      - uses: ./.github/actions/setup
       - run: make lint
+
+  test-php:
+    name: test-php
+    needs: [lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
       - run: make test
+
+  test-js:
+    name: test-js
+    needs: [lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          cache-php: 'false'
       - run: make test-js
 
   build:
     name: build
-    needs: [check]
+    needs: [lint, test-php, test-js]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0   # tags, for the publish decision
-      - name: Cache provisioned PHP
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/setup
         with:
-          path: tools/php-root
-          key: php-root-${{ hashFiles('tools/provision-php.sh') }}
+          assert-toolchain: 'false'
 
       - name: Read the version
         id: meta
