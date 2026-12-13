@@ -24,16 +24,23 @@ final class Cron {
         $this->executor = $executor;
     }
 
-    /** Active cron expression for the saved schedule (preset map or custom). */
+    /** Active cron expression for the saved schedule (preset map or custom), or
+     *  null when the schedule is off or the expression is invalid. */
     public static function lineFor(array $settings): ?string {
         $preset = $settings['schedule']['preset'] ?? '';
         if (!is_string($preset)) return null;
+        if ($preset === 'off') return null;   // schedule disabled: no cron line
         if (array_key_exists($preset, self::PRESETS)) return self::PRESETS[$preset];
         if ($preset === 'custom') {
             $expr = (string)($settings['schedule']['cron'] ?? '');
             return self::validateExpr($expr) ? $expr : null;
         }
         return null;
+    }
+
+    /** Whether the saved schedule is "off": 3U installs no cron line at all. */
+    public static function isDisabled(array $settings): bool {
+        return ($settings['schedule']['preset'] ?? '') === 'off';
     }
 
     /** Full job line: expression + runner path. */
@@ -55,6 +62,17 @@ final class Cron {
         return true;
     }
 
+    /** Remove the cron job. Returns null when already absent, true when removed, false on failure. */
+    public function remove(): ?bool {
+        if (!is_file($this->cronFile)) return null;
+        if (function_exists('parse_cron_cfg')) {
+            parse_cron_cfg('3u', '3u', '');
+            return true;
+        }
+        if (!@unlink($this->cronFile)) return false;
+        $this->exec(threeu_paths()['updateCron']);
+        return true;
+    }
 
     private function exec(string $cmd): void {
         if ($this->executor !== null) ($this->executor)($cmd);

@@ -242,7 +242,7 @@
     var s = $.extend(true, {}, src || {});
     s.version = 1;
     var preset = get(s, 'schedule.preset') || 'weekly';
-    if (preset !== 'custom') { setPath(s, 'schedule.cron', PRESETS[preset] || PRESETS.weekly); }
+    if (preset !== 'custom' && preset !== 'off') { setPath(s, 'schedule.cron', PRESETS[preset] || PRESETS.weekly); }
     setPath(s, 'github.token', String(get(s, 'github.token') || '').trim());
     setPath(s, 'plugins.ignored', sortedList(get(s, 'plugins.ignored')));
     setPath(s, 'containers.ignored', sortedList(get(s, 'containers.ignored')));
@@ -370,10 +370,11 @@
     /* Schedule: the one cron line runs `check --auto`, so it drives the
        check and the auto-update phase ---- */
     html += '<fieldset><legend>Schedule</legend><div class="thu-grid">' +
-      row('Frequency', '',
+      row('Frequency', 'How often 3U checks for updates.',
         '<input type="hidden" data-path="schedule.cron" value="' +
           esc(effectiveCron(s)) + '">' +
         '<select data-path="schedule.preset" class="thu-inline">' +
+        '<option value="off"' + (preset === 'off' ? ' selected' : '') + '>Off</option>' +
         '<option value="hourly"' + (preset === 'hourly' ? ' selected' : '') + '>Hourly</option>' +
         '<option value="daily"' + (preset === 'daily' ? ' selected' : '') + '>Daily</option>' +
         '<option value="weekly"' + (preset === 'weekly' ? ' selected' : '') + '>Weekly</option>' +
@@ -398,7 +399,7 @@
         '<span class="thu-days"><input type="number" class="thu-narrow" min="0" max="365" step="1" data-path="releaseAge.pluginMinDays" value="' + esc(get(s, 'releaseAge.pluginMinDays') || 0) + '">' +
         '<span class="thu-days-unit">day(s)</span>' + errSpan('releaseAge.pluginMinDays') + '</span>') +
       row('Image minimum release age',
-        'Same as the above',
+        'Same as the above.',
         '<span class="thu-days"><input type="number" class="thu-narrow" min="0" max="365" step="1" data-path="releaseAge.imageMinDays" value="' + esc(get(s, 'releaseAge.imageMinDays') || 0) + '">' +
         '<span class="thu-days-unit">day(s)</span>' + errSpan('releaseAge.imageMinDays') + '</span>') +
       '</div>' +
@@ -447,7 +448,7 @@
 
   function effectiveCron(s) {
     var preset = get(s, 'schedule.preset') || 'weekly';
-    if (preset === 'custom') { return get(s, 'schedule.cron') || ''; }
+    if (preset === 'custom' || preset === 'off') { return get(s, 'schedule.cron') || ''; }
     return PRESETS[preset] || PRESETS.weekly;
   }
 
@@ -474,9 +475,9 @@
     var bm = 0;
     $('[data-tu-bit]:checked', root).each(function () { bm |= parseInt($(this).attr('data-tu-bit'), 10); });
     setPath(s, 'notify.bitmask', bm);
-    /* schedule: presets own the cron line */
+    /* schedule: presets own the cron line; off keeps the last line to resume */
     var preset = get(s, 'schedule.preset');
-    if (preset !== 'custom') { setPath(s, 'schedule.cron', PRESETS[preset] || PRESETS.weekly); }
+    if (preset !== 'custom' && preset !== 'off') { setPath(s, 'schedule.cron', PRESETS[preset] || PRESETS.weekly); }
     /* a pasted token often carries whitespace; a header cannot */
     setPath(s, 'github.token', String(get(s, 'github.token') || '').trim());
     return s;
@@ -485,7 +486,7 @@
   /* Client-side validation (the backend decides) */
   function validate(s) {
     var errs = {};
-    var presets = ['hourly', 'daily', 'weekly', 'monthly', 'custom'];
+    var presets = ['hourly', 'daily', 'weekly', 'monthly', 'custom', 'off'];
     if (presets.indexOf(get(s, 'schedule.preset')) === -1) { errs['schedule.preset'] = 'invalid preset'; }
     if (get(s, 'schedule.preset') === 'custom') {
       var why = validCron(get(s, 'schedule.cron'));
@@ -607,11 +608,17 @@
     if (!scope) { return; }
     var preset = $('[data-path="schedule.preset"]', scope).val() || 'daily';
     var input = $('[data-path="schedule.cron"]', scope);
-    var line = preset === 'custom' ? String(input.val() || DEFAULT_CUSTOM)
-                                   : (PRESETS[preset] || PRESETS.daily);
-    if (preset !== 'custom') { input.val(line); }
+    var off = preset === 'off';
+    var line = (preset === 'custom' || off) ? String(input.val() || DEFAULT_CUSTOM)
+                                           : (PRESETS[preset] || PRESETS.daily);
+    if (!off && preset !== 'custom') { input.val(line); }
     var box = scope.querySelector('[data-tu-cronboxes]');
     if (box) { box.innerHTML = cronBoxesHtml(line, preset === 'custom'); }
+    /* the schedule row hides while the schedule is off */
+    var key = $('[data-tu-cronkey]', scope);
+    var cell = $('[data-tu-croncell]', scope);
+    if (off) { key.attr('hidden', 'hidden'); cell.attr('hidden', 'hidden'); }
+    else { key.removeAttr('hidden'); cell.removeAttr('hidden'); }
     LAST_PRESET = preset;
   }
 

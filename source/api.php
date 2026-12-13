@@ -242,12 +242,16 @@ case 'save-settings':
         (new Changelog())->dropErrors();
     }
     $cron = new Cron($P['cronFile']);
-    $line = Cron::lineFor($after);
     $active = null;
-    if ($line !== null) {
-        $installed = $cron->install($cron->jobLine($line));
-        if ($installed === false) threeu_api_fail('cron_failed', 'the cron schedule could not be written');
-        $active = $line;
+    if (Cron::isDisabled($after)) {
+        if ($cron->remove() === false) threeu_api_fail('cron_failed', 'the cron schedule could not be removed');
+    } else {
+        $line = Cron::lineFor($after);
+        if ($line !== null) {
+            $installed = $cron->install($cron->jobLine($line));
+            if ($installed === false) threeu_api_fail('cron_failed', 'the cron schedule could not be written');
+            $active = $line;
+        }
     }
     echo json_encode(['ok' => true, 'data' => ['cronActive' => $active,
         'tokenSet' => (string)($after['github']['token'] ?? '') !== '']]);

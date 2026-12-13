@@ -106,6 +106,7 @@ final class ConfigTest {
         // enums
         T::ok(isset($bad(['schedule.preset' => 'biweekly'])['schedule.preset']), 'bad preset rejected');
         T::ok(!isset($bad(['schedule.preset' => 'monthly'])['schedule.preset']), 'monthly preset accepted');
+        T::ok(!isset($bad(['schedule.preset' => 'off'])['schedule.preset']), 'off preset accepted');
         // cron
         T::ok(isset($bad(['schedule.cron' => '61 3 * * *'])['schedule.cron']), 'minute 61 rejected');
         T::ok(isset($bad(['schedule.cron' => '* * *'])['schedule.cron']), '3 fields rejected');

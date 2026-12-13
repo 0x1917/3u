@@ -103,8 +103,8 @@ final class Config {
         }
 
         $preset = $s['schedule']['preset'] ?? null;
-        if (!in_array($preset, ['hourly', 'daily', 'weekly', 'monthly', 'custom'], true))
-            $e['schedule.preset'] = 'must be hourly, daily, weekly, monthly or custom';
+        if (!in_array($preset, ['hourly', 'daily', 'weekly', 'monthly', 'custom', 'off'], true))
+            $e['schedule.preset'] = 'must be hourly, daily, weekly, monthly, custom or off';
         $cronRaw = $s['schedule']['cron'] ?? '';
         $cron = is_string($cronRaw) ? $cronRaw : '';
         if (!Cron::validateExpr($cron)) $e['schedule.cron'] = 'invalid expression';

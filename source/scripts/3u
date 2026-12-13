@@ -163,6 +163,15 @@ case 'cron': {
     $config = new Config($P['defaultsFile'], $P['settingsFile']);
     $settings = $config->load();
     $cron = new Cron($P['cronFile']);
+    if (Cron::isDisabled($settings)) {
+        $changed = $cron->remove();
+        if ($changed === false) {
+            fwrite(STDERR, "cron schedule removal failed\n");
+            exit(1);
+        }
+        threeu_logger($changed === true ? 'cron schedule removed: schedule is off' : 'cron unchanged: schedule is off');
+        exit(0);
+    }
     $line = Cron::lineFor($settings);
     if ($line === null) {
         fwrite(STDERR, "invalid schedule in settings\n");

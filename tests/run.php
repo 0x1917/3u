@@ -396,6 +396,8 @@ foreach (['releaseAge.pluginMinDays', 'releaseAge.imageMinDays'] as $own) {
 }
 // monthly frequency offered, presets in sync with the backend map
 if (!preg_match('/value="monthly"/', $rawJs)) { echo "  FAIL: no monthly frequency option\n"; $bad++; $shapeBad++; }
+// ...and the schedule can be turned off entirely (the "off" value, labeled "Off", offered first)
+if (!preg_match('/value="off"/', $rawJs)) { echo "  FAIL: no off frequency option\n"; $bad++; $shapeBad++; }
 // ...and every preset line is rounded to a whole hour (the client map must
 // equal Cron::PRESETS — a stray-minute preset is the regression this pins)
 preg_match('/var PRESETS = \{(.*?)\};/', $rawJs, $presetBlock);

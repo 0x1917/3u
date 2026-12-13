@@ -599,6 +599,22 @@ eq('0 3 * * 0', (redrawnWeekly.match(/value="([^"]*)"/g) || [])
 ok((redrawnWeekly.match(/disabled="disabled"/g) || []).length === 5,
   'locked again, because the preset owns the line');
 
+/* "Off" turns the schedule off: the cron row hides and the stored line is
+   kept so turning it back on resumes where it was */
+const offSchedBoot = boot(mergeInto(deepClone(DEFAULTS), { schedule: { preset: 'off', cron: '37 3 * * 0' } }));
+eq('off', offSchedBoot.byPath('schedule.preset').value, 'the Off option is selected');
+eq('37 3 * * 0', offSchedBoot.byPath('schedule.cron').value,
+  'off keeps the stored line to resume, it does not overwrite it');
+ok(offSchedBoot.byAttr('data-tu-cronkey').attributes.hidden !== undefined
+  && offSchedBoot.byAttr('data-tu-croncell').attributes.hidden !== undefined,
+  'the Cron schedule row is hidden while the schedule is off');
+const offSchedFreq = offSchedBoot.byPath('schedule.preset');
+offSchedFreq.value = 'weekly';
+offSchedBoot.change(offSchedFreq);
+eq('0 3 * * 0', offSchedBoot.byPath('schedule.cron').value, 'leaving Off restores a real preset line');
+ok(offSchedBoot.byAttr('data-tu-cronkey').attributes.hidden === undefined,
+  'and the row is back on screen');
+
 /* a box edit reassembles the line and marks the page dirty */
 const customField = customBoot.byPath('schedule.cron');
 const minuteBox = customBoot.root.__cron || null;

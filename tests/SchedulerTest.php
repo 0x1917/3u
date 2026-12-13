@@ -16,6 +16,13 @@ final class SchedulerTest {
         T::eq('23 */6 * * 1-5', Cron::lineFor(self::settings('custom', '23 */6 * * 1-5')), 'custom passthrough');
         T::eq(null, Cron::lineFor(self::settings('custom', '99 * * * *')), 'custom invalid → null');
         T::eq(null, Cron::lineFor(self::settings('nope', '* * * * *')), 'unknown preset → null');
+        T::eq(null, Cron::lineFor(self::settings('off', '37 3 * * *')), 'off → null, whatever the stored cron');
+    }
+
+    public static function testDisabled(): void {
+        T::ok(Cron::isDisabled(self::settings('off', '37 3 * * *')), 'off preset is disabled');
+        T::ok(!Cron::isDisabled(self::settings('daily', '37 3 * * *')), 'daily preset is not disabled');
+        T::ok(!Cron::isDisabled(self::settings('custom', '37 3 * * *')), 'custom preset is not disabled');
     }
 
     /** A step needs a base (`*`, a value or a range): cron refuses a bare `/5`. */
@@ -73,6 +80,27 @@ final class SchedulerTest {
         T::ok($changed3, 'change detected on rewrite');
         T::eq($job2 . "\n", (string)file_get_contents($cronFile), 'file rewritten');
         T::eq($n + 1, count($execs), 'update_cron re-invoked on change');
+    }
+
+    public static function testRemove(): void {
+        $dir = threeu_tmpdir('cron-remove');
+        $cronFile = $dir . '/3u.cron';
+        $runner = '/usr/local/emhttp/plugins/3u/scripts/3u';
+        $execs = [];
+        $cron = new Cron($cronFile, $runner, function (string $cmd) use (&$execs) {
+            $execs[] = $cmd;
+            return 0;
+        });
+        T::eq(null, $cron->remove(), 'remove before install → null');
+        $cron->install($cron->jobLine('37 3 * * *'));
+        T::ok(is_file($cronFile), 'cron file present before remove');
+        $changed = $cron->remove();
+        T::ok($changed, 'remove reports change');
+        T::ok(!is_file($cronFile), 'cron file removed');
+        T::ok(in_array('/usr/local/sbin/update_cron', $execs, true), 'update_cron invoked on removal');
+        $n = count($execs);
+        T::eq(null, $cron->remove(), 'second remove → null');
+        T::eq($n, count($execs), 'update_cron NOT re-invoked when already absent');
     }
 
 }
