@@ -70,13 +70,14 @@ you; pick one tool for them.
 
 ## Settings
 
-| Setting             | Default      | What it does                                                                         |
-| ------------------- | ------------ | ------------------------------------------------------------------------------------ |
-| Schedule            | Daily, 03:00 | When to check and auto-update: hourly, daily, weekly, monthly, or cron               |
-| Automatic updates   | On           | Apply updates on the schedule, for plugins and/or containers                         |
-| Minimum release age | 0 days       | Hold automatic updates until a release is this old (separate for plugins and images) |
-| Notifications       | Off          | Unraid notifications by browser, email, or agents                                    |
-| GitHub API token    | None         | Raises GitHub's release-note limit from 60 to 5,000 requests an hour                 |
+| Setting                  | Default      | What it does                                                                              |
+| ------------------------ | ------------ | ----------------------------------------------------------------------------------------- |
+| Schedule                 | Daily, 03:00 | When to check and auto-update: hourly, daily, weekly, monthly, or cron                    |
+| Automatic updates        | On           | Apply updates on the schedule, for plugins and/or containers                              |
+| Minimum release age      | 0 days       | Hold automatic updates until a release is this old (separate for plugins and images)      |
+| Notifications            | Off          | Unraid notifications by browser, email, or agents                                         |
+| GitHub API token         | None         | Raises GitHub's release-note limit from 60 to 5,000 requests an hour                      |
+| Run after Appdata Backup | Off          | Check and auto-update after each successful Appdata Backup run instead of on the schedule |
 
 Details in [docs/configuration.md](docs/configuration.md).
 

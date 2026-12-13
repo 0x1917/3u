@@ -30,6 +30,7 @@ require_once $INC . '/ImageVersions.php';
 require_once $INC . '/Notify.php';
 require_once $INC . '/Updater.php';
 require_once $INC . '/Check.php';
+require_once $INC . '/AppdataBackupHook.php';
 
 /** Tiny assert helper. */
 final class T {

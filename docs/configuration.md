@@ -68,6 +68,75 @@ plain English (`Every day at 06:00`). Saving rewrites
 `/boot/config/plugins/3u/3u.cron`, which runs `3u check --auto`, and runs
 `/usr/local/sbin/update_cron`.
 
+## Run after Appdata Backup
+
+Appdata Backup can update a container right after backing it up, but without
+3U's minimum release age, major-version hold, or update checks. 3U on its own
+schedule keeps those, but updates with no backup in front. **Run after Appdata
+Backup** joins the two: 3U's check and automatic updates run after each
+successful Appdata Backup run instead of on 3U's schedule, and never after a
+failed one.
+
+Turning it on in **Settings** does three things:
+
+1. 3U's cron line no longer runs the check. **Frequency** keeps its value and
+   says "Run by Appdata Backup"; at that time 3U only checks that Appdata Backup
+   still runs its hook (`3u ab-hook guard`). If it no longer does, 3U goes back
+   to the schedule and runs the check that was due right away.
+2. Appdata Backup's **Post-run script** (`postRunScript` in
+   `/boot/config/plugins/appdata.backup/config.json`) is set to 3U's hook,
+   `/usr/local/emhttp/plugins/3u/scripts/ab-post-run`. Appdata Backup runs it as
+   `ab-post-run post-run <destination> <true|false>`; on `true` it runs
+   `3u check --auto`. It always exits 0 to Appdata Backup and logs 3U's own
+   exit code to syslog (2 busy, 3 some updates failed, 4 Docker or the network
+   down), so 3U's outcome is never reported as a backup problem.
+3. Appdata Backup's own **Update containers after backup?** is set to **No**
+   wherever it says **Yes**: its default, each container, and the same on its
+   extra schedule. 3U keeps the values it changed in
+   `/boot/config/plugins/3u/appdata-backup.json`.
+
+Turning it off puts all three back: the check runs on the saved schedule again,
+the post-run script is cleared while it still holds 3U's path, and each update
+value comes back where it still says what 3U set. A value you changed in the
+meantime stays as you set it.
+
+3U changes Appdata Backup's settings only when it is safe to:
+
+- **Your own post-run script** is never replaced. To run both, end your script
+  with `/usr/local/emhttp/plugins/3u/scripts/ab-post-run "$@"`.
+- **While a backup runs** (`/tmp/appdata.backup/running`), nothing is changed.
+- **Before Appdata Backup has saved its settings once**, or when its
+  `config.json` can't be read, nothing is changed.
+- The write replaces the file through a temporary file beside it, keeps its
+  mode and owner, and is read back.
+
+Nothing stops silently. When Appdata Backup is removed, or its post-run script
+is cleared or replaced while this is on, 3U turns it off, runs on its saved
+schedule again, and sends one notification. For a day after, the 3U Settings
+page says so and why. It notices at Appdata Backup's removal (a plugin manager
+post-hook), on the next 3U Settings page load, at boot, and at the saved
+schedule's time; at that time it also runs the check that was due. Removing 3U
+turns it off first.
+
+Without Appdata Backup, the setting says it is not available and 3U works as
+before.
+
+Containers that Appdata Backup skips or leaves out of a run are still updated by
+3U after that run, as on its schedule; ignore them in 3U to hold them.
+
+Not covered: Appdata Backup's extra schedule when it uses its own scripts and
+already has its own post-run script (3U fills it only when it is empty; the page
+says when it isn't); the beta edition of Appdata Backup. If Appdata Backup's
+settings page is open while you turn this on, reload it before saving there, or
+its form writes the old values back (3U then notices and turns itself off). If
+3U's files are missing while the setting is on, for example after a failed
+plugin install at boot, Appdata Backup logs an error that the post-run script
+does not exist after each backup, and sends an error notification unless its
+notifications are off. The backup itself still completes and is not marked
+failed; reinstalling 3U picks up where it left off.
+
+The same from a shell: `3u ab-hook on`, `3u ab-hook off`, `3u ab-hook status`.
+
 ## Ignoring items
 
 Every plugin and container is tracked. To exclude one, use the ignore action on

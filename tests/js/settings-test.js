@@ -239,6 +239,13 @@ function boot(userSettings, extra) {
         const d = Deferred();
         d.resolve({ cronActive: null });
         return d.promise();
+      },
+      abHook(enable) {
+        sent.push({ action: 'set-ab-hook', enable: enable });
+        const d = Deferred();
+        d.resolve({ changed: true, message: enable ? 'on' : 'off',
+          appdataBackup: Object.assign({}, (extra && extra.appdataBackup) || {}, { state: enable ? 'on' : 'off' }) });
+        return d.promise();
       }
     },
     notifyTest() {
@@ -598,6 +605,63 @@ eq('0 3 * * 0', (redrawnWeekly.match(/value="([^"]*)"/g) || [])
   'and its boxes show the weekly expression');
 ok((redrawnWeekly.match(/disabled="disabled"/g) || []).length === 5,
   'locked again, because the preset owns the line');
+
+/* Run after Appdata Backup: the server's state decides the cell; the button
+   applies at once through set-ab-hook, not through Save */
+const AB_HOOK_PATH = '/usr/local/emhttp/plugins/3u/scripts/ab-post-run';
+const abState = (over) => Object.assign({ state: 'off', script: '', hook: AB_HOOK_PATH, busy: false,
+  extraOwn: false, lostReason: '', turnedOff: [] }, over || {});
+const abCell = (st, s) => shipped.api.abHookCellHtml(st, s || DEFAULTS);
+const missingCell = abCell(abState({ state: 'missing' }));
+ok(/Not available: Appdata Backup is not installed/.test(missingCell) && missingCell.indexOf('<button') < 0,
+  'without Appdata Backup the row gives the reason and offers no button');
+ok(/own schedule/.test(missingCell), 'and says 3U keeps its own schedule');
+ok(/save its settings page once/i.test(abCell(abState({ state: 'unconfigured' }))),
+  'before Appdata Backup has settings the row says what to do first');
+const otherCell = abCell(abState({ state: 'other', script: '/boot/config/mine.sh' }));
+ok(otherCell.indexOf('<button') < 0, "a user's own post-run script: no button to replace it");
+ok(otherCell.indexOf('/boot/config/mine.sh') >= 0 && otherCell.indexOf(AB_HOOK_PATH + ' &quot;$@&quot;') >= 0,
+  'the row names that script and the line that runs both');
+// the script path and the lost reason come from another plugin's file: shown as text, never as markup
+const evil = '/boot/<img src=x onerror=alert(1)>.sh';
+ok(abCell(abState({ state: 'other', script: evil })).indexOf('<img') < 0, "another plugin's script path is escaped");
+ok(abCell(abState({ state: 'lost', lostReason: "Appdata Backup's Post-run script is now " + evil })).indexOf('<img') < 0,
+  'and so is the reason it was turned off');
+ok(/data-tu-abhook="on"/.test(abCell(abState())), 'off: a Turn on button');
+const onCell = abCell(abState({ state: 'on', turnedOff: ['defaults.updateContainer', 'containerSettings.plex.updateContainer'] }),
+  mergeInto(deepClone(DEFAULTS), { autoUpdate: { containers: false } }));
+ok(/data-tu-abhook="off"/.test(onCell), 'on: a Turn off button');
+ok(/put back when you turn this off: defaults\.updateContainer, containerSettings\.plex\.updateContainer/.test(onCell),
+  'on: names the Appdata Backup values 3U turned off and that they come back');
+ok(/after a backup 3U updates no containers/.test(onCell), 'and says when container auto-update is off');
+eq(0, (abCell(abState({ state: 'on' }), mergeInto(deepClone(DEFAULTS), { autoUpdate: { containers: true } }))
+  .match(/data-tu-abtip/g) || []).length, 'on, nothing turned off and auto-update on: no notes');
+ok(/data-tu-abhook="off"/.test(abCell(abState({ state: 'lost', lostReason: 'Appdata Backup is not installed' })))
+  && /Appdata Backup is not installed\./.test(abCell(abState({ state: 'lost', lostReason: 'Appdata Backup is not installed' }))),
+  'lost: the reason and a Turn off button');
+ok(/disabled="disabled"/.test(abCell(abState({ busy: true }))) && /backup is running/.test(abCell(abState({ busy: true }))),
+  'while a backup runs the button is disabled, with the reason');
+ok(/extra schedule runs its own post-run script/.test(abCell(abState({ state: 'on', extraOwn: true }))),
+  'an extra schedule with its own script is named as not covered');
+eq('', shipped.api.abFreqHtml(abState()), 'off: nothing under Frequency');
+ok(/Run by Appdata Backup/.test(shipped.api.abFreqHtml(abState({ state: 'on' }))),
+  'on: Frequency says the schedule is run by Appdata Backup');
+const abPage = boot(deepClone(DEFAULTS), { appdataBackup: abState() });
+ok(/data-tu-abhook="on"/.test(abPage.root.innerHTML), 'the settings page renders the served state');
+ok(!/Run by Appdata Backup/.test(abPage.root.innerHTML), 'with no Frequency note while off');
+ok(hintsUnderKeys(abPage.root.innerHTML), 'and its hint sits under its key like every other row');
+const abClick = abPage.click('[data-tu-abhook]');
+abClick.call(makeEl('button', { 'data-tu-abhook': 'on' }));
+const abSent = abPage.sent.filter((x) => x.action === 'set-ab-hook');
+eq(1, abSent.length, 'Turn on calls set-ab-hook once');
+eq(true, abSent[0].enable, 'with enable true');
+eq(0, abPage.settingsCalls.save, 'and never through save-settings');
+ok(/data-tu-abhook="off"/.test(abPage.byAttr('data-tu-abhookcell').innerHTML),
+  'the cell redraws from the answer: now a Turn off button');
+ok(/Run by Appdata Backup/.test(abPage.byAttr('data-tu-abfreq').innerHTML),
+  'and Frequency now says the schedule is run by Appdata Backup');
+const noAbPage = boot(deepClone(DEFAULTS), { appdataBackup: abState({ state: 'missing' }) });
+ok(noAbPage.root.innerHTML.indexOf('data-tu-abhook=') < 0, 'a page without Appdata Backup has no switch');
 
 /* a box edit reassembles the line and marks the page dirty */
 const customField = customBoot.byPath('schedule.cron');

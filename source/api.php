@@ -22,6 +22,7 @@ require_once __DIR__ . '/include/Check.php';
 require_once __DIR__ . '/include/Notify.php';
 require_once __DIR__ . '/include/Updater.php';
 require_once __DIR__ . '/include/Cron.php';
+require_once __DIR__ . '/include/AppdataBackupHook.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -208,6 +209,13 @@ case 'get-status':
     break;
 
 case 'get-settings':
+    // Run after Appdata Backup lost its link: back on the saved schedule, and for a day the page says why
+    threeu_ab_guard($P);
+    $abStatus = (new AppdataBackupHook($P))->status();
+    $fell = $abStatus['fellBack'];
+    $abWarn = $fell !== null && time() - $fell['at'] < AppdataBackupHook::FELL_BACK_SHOWN
+        ? ['Run after Appdata Backup was turned off on ' . date('Y-m-d H:i', $fell['at']) . ": {$fell['reason']}. "
+           . '3U runs on its saved schedule again.'] : [];
     // the token is write-only: the browser learns only that one is stored
     $shown = $settings;
     $shown['github']['token'] = '';
@@ -215,9 +223,11 @@ case 'get-settings':
         'settings' => $shown,
         'tokenSet' => (string)($settings['github']['token'] ?? '') !== '',
         'defaults' => $config->defaults(),
-        'cronActive' => Cron::lineFor($settings),
+        'cronActive' => AppdataBackupHook::isOn($P) ? null : Cron::lineFor($settings),
+        'appdataBackup' => $abStatus,
         'warnings' => array_merge($config->warnings,
-            $config->loadError !== '' ? [$config->loadError] : []),
+            $config->loadError !== '' ? [$config->loadError] : [],
+            $abWarn),
     ]]);
     break;
 
@@ -241,14 +251,12 @@ case 'save-settings':
     if ((string)($settings['github']['token'] ?? '') !== (string)($after['github']['token'] ?? '')) {
         (new Changelog())->dropErrors();
     }
-    $cron = new Cron($P['cronFile']);
-    $line = Cron::lineFor($after);
-    $active = null;
-    if ($line !== null) {
-        $installed = $cron->install($cron->jobLine($line));
-        if ($installed === false) threeu_api_fail('cron_failed', 'the cron schedule could not be written');
-        $active = $line;
+    // the saved schedule's line, or none while Run after Appdata Backup is on (the schedule stays saved)
+    $sync = threeu_cron_sync($P);
+    if (!$sync['ok'] && $sync['error'] !== 'invalid schedule in settings') {
+        threeu_api_fail('cron_failed', 'the cron schedule could not be written');
     }
+    $active = $sync['active'];
     echo json_encode(['ok' => true, 'data' => ['cronActive' => $active,
         'tokenSet' => (string)($after['github']['token'] ?? '') !== '']]);
     break;
@@ -291,6 +299,19 @@ case 'get-changelog': {
     // what the fetch narrated goes to the dialog's console
     $payload['narration'] = array_values($GLOBALS['threeu_narration'] ?? []);
     echo json_encode(['ok' => true, 'data' => $payload]);
+    break;
+}
+
+case 'set-ab-hook': {
+    // Run after Appdata Backup: sets Appdata Backup's postRunScript (only when empty or 3U's), turns off
+    // its own container updates, and swaps 3U's cron line; off puts back what 3U changed
+    $enable = $body['enable'] ?? null;
+    if (!is_bool($enable)) threeu_api_fail('invalid_payload', 'enable must be boolean');
+    $r = (new AppdataBackupHook($P))->set($enable);
+    if (!$r['ok']) threeu_api_fail('ab_hook_refused', $r['message']);
+    echo json_encode(['ok' => true, 'data' => ['changed' => $r['changed'], 'message' => $r['message'],
+        'appdataBackup' => $r['status'],
+        'cronActive' => AppdataBackupHook::isOn($P) ? null : Cron::lineFor($config->load())]]);
     break;
 }
 

@@ -502,6 +502,145 @@ final class ApiProjectionTest {
     }
 
     /**
+     * Run after Appdata Backup through api.php: on swaps 3U's cron line for the
+     * guard line and turns Appdata Backup's own updates off; off puts all of it
+     * back; a lost link found on page load turns it off with one notice and a
+     * page warning; without Appdata Backup nothing about it shows up.
+     */
+    public static function testSetAbHookRoundTrip(): void {
+        $dir = threeu_tmpdir('abhook-api');
+        $ab = threeu_tmpdir('abhook-root');
+        mkdir("$ab/boot/config/plugins/appdata.backup", 0755, true);
+        $cfgFile = "$ab/boot/config/plugins/appdata.backup/config.json";
+        $notices = "$dir/notices";
+        $notify = "$dir/notify";
+        file_put_contents($notify, "#!/bin/sh\necho \"\$@\" >> " . escapeshellarg($notices) . "\n");
+        chmod($notify, 0755);
+        $env = ['THREEU_AB_ROOT' => $ab, 'THREEU_NOTIFY_SCRIPT' => $notify];
+        $hook = dirname(__DIR__) . '/source/scripts/ab-post-run';
+
+        // without Appdata Backup: no switch to offer, no warning, no notice
+        [$doc] = self::call($dir, ['action' => 'get-settings'], null, $env);
+        T::eq('missing', $doc['data']['appdataBackup']['state'] ?? null, 'no Appdata Backup: missing');
+        T::eq([], $doc['data']['warnings'] ?? null, 'and no warning about it');
+        T::eq('0 3 * * *', $doc['data']['cronActive'] ?? null, 'the saved schedule is active');
+        T::ok(!is_file($notices), 'and no notice is sent');
+        [$doc] = self::call($dir, ['action' => 'set-ab-hook', 'enable' => true], null, $env);
+        T::eq('ab_hook_refused', $doc['error']['code'] ?? null, 'turning on is refused');
+
+        touch("$ab/boot/config/plugins/appdata.backup.plg");
+        $orig = json_encode(['postRunScript' => '', 'destination' => '/mnt/user/backup',
+            'defaults' => ['updateContainer' => 'yes']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        file_put_contents($cfgFile, $orig);
+        [$doc] = self::call($dir, ['action' => 'get-settings'], null, $env);
+        T::eq('off', $doc['data']['appdataBackup']['state'] ?? null, 'get-settings reports the hook off');
+        [$doc] = self::call($dir, ['action' => 'set-ab-hook', 'enable' => 'yes'], null, $env);
+        T::eq('invalid_payload', $doc['error']['code'] ?? null, 'enable must be a boolean');
+        [$doc, $stderr] = self::call($dir, ['action' => 'set-ab-hook', 'enable' => true], null, $env);
+        T::ok(($doc['ok'] ?? false) === true, 'turning on is accepted' . ($stderr !== '' ? " ($stderr)" : ''));
+        T::ok(array_key_exists('cronActive', $doc['data'] ?? []) && $doc['data']['cronActive'] === null,
+            'and the answer says no check runs on the schedule');
+        T::eq($hook, threeu_json_read($cfgFile)['postRunScript'] ?? null, "Appdata Backup's postRunScript is 3U's hook");
+        T::eq('no', threeu_json_read($cfgFile)['defaults']['updateContainer'] ?? null, "and its own updates are off");
+        T::ok(str_contains((string)@file_get_contents("$dir/3u.cron"), 'ab-hook guard'), "3U's cron line is the guard");
+
+        // saving 3U's settings while on keeps the guard line and the new schedule
+        [$doc] = self::call($dir, ['action' => 'get-settings'], null, $env);
+        T::eq('on', $doc['data']['appdataBackup']['state'] ?? null, 'get-settings says on');
+        $settings = $doc['data']['settings'];
+        $settings['schedule'] = ['preset' => 'weekly', 'cron' => '0 3 * * 0'];
+        [$doc] = self::call($dir, ['action' => 'save-settings', 'settings' => $settings], null, $env);
+        T::ok(array_key_exists('cronActive', $doc['data'] ?? []) && $doc['data']['cronActive'] === null,
+            'a save while on activates no check line');
+        T::eq('0 3 * * 0 ' . dirname(__DIR__) . '/source/scripts/3u ab-hook guard --then-check >/dev/null 2>&1',
+            trim((string)@file_get_contents("$dir/3u.cron")), 'the guard moves to the new schedule');
+
+        [$doc] = self::call($dir, ['action' => 'set-ab-hook', 'enable' => false], null, $env);
+        T::ok(($doc['ok'] ?? false) === true, 'turning off is accepted');
+        T::eq('0 3 * * 0', $doc['data']['cronActive'] ?? null, 'and the saved schedule is active again');
+        T::eq($orig, file_get_contents($cfgFile), "Appdata Backup's file is back byte for byte");
+
+        // on again, then Appdata Backup is removed: the next page load turns it off and says so
+        self::call($dir, ['action' => 'set-ab-hook', 'enable' => true], null, $env);
+        unlink("$ab/boot/config/plugins/appdata.backup.plg");
+        unlink($cfgFile);
+        [$doc] = self::call($dir, ['action' => 'get-settings'], null, $env);
+        T::eq('missing', $doc['data']['appdataBackup']['state'] ?? null, 'Appdata Backup gone: missing');
+        T::ok(str_contains(implode(' ', $doc['data']['warnings'] ?? []), 'Run after Appdata Backup was turned off'),
+            'the page warns that it was turned off');
+        T::eq('0 3 * * 0', $doc['data']['cronActive'] ?? null, 'and the saved schedule is active again');
+        T::eq(1, substr_count((string)@file_get_contents($notices), '3U: Back on its own schedule'), 'one notification');
+        // a page load fires get-settings more than once: the later ones say it too, for a day
+        [$doc] = self::call($dir, ['action' => 'get-settings'], null, $env);
+        T::ok(str_contains(implode(' ', $doc['data']['warnings'] ?? []), 'Appdata Backup is not installed'),
+            'the next page load still says why');
+        T::eq(1, substr_count((string)@file_get_contents($notices), '3U: Back on its own schedule'), 'and sends no second notice');
+        $rec = threeu_json_read("$dir/ab-hook-fellback.json");
+        $rec['at'] -= AppdataBackupHook::FELL_BACK_SHOWN + 1;
+        file_put_contents("$dir/ab-hook-fellback.json", json_encode($rec));
+        [$doc] = self::call($dir, ['action' => 'get-settings'], null, $env);
+        T::eq([], $doc['data']['warnings'] ?? null, 'a day later the page no longer says it');
+
+        touch("$ab/boot/config/plugins/appdata.backup.plg");
+        file_put_contents($cfgFile, json_encode(['postRunScript' => '/boot/config/mine.sh']));
+        $before = file_get_contents($cfgFile);
+        [$doc] = self::call($dir, ['action' => 'set-ab-hook', 'enable' => true], null, $env);
+        T::eq('ab_hook_refused', $doc['error']['code'] ?? null, "a user's own script is refused");
+        T::eq($before, file_get_contents($cfgFile), 'and left byte for byte');
+        threeu_rrmdir($dir);
+        threeu_rrmdir($ab);
+    }
+
+    /**
+     * The guard's cron line stands in for the scheduled check. When it finds the link lost it falls
+     * back and runs that check at once, so the day it notices is not a day without a check. 3U's run
+     * lock is held here, so the check stops at once with exit 2 (busy) and needs no network.
+     */
+    public static function testGuardCronLineRunsTheDueCheck(): void {
+        $dir = threeu_tmpdir('abguard-cli');
+        $ab = threeu_tmpdir('abguard-root');
+        mkdir("$ab/boot/config/plugins/appdata.backup", 0755, true);
+        touch("$ab/boot/config/plugins/appdata.backup.plg");
+        $cfgFile = "$ab/boot/config/plugins/appdata.backup/config.json";
+        file_put_contents($cfgFile, json_encode(['postRunScript' => '', 'defaults' => ['updateContainer' => 'yes']],
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        $notify = "$dir/notify";
+        file_put_contents($notify, "#!/bin/sh\nexit 0\n");
+        chmod($notify, 0755);
+        $env = ['THREEU_AB_ROOT' => $ab, 'THREEU_NOTIFY_SCRIPT' => $notify];
+        self::call($dir, ['action' => 'set-ab-hook', 'enable' => true], null, $env);
+        $root = dirname(__DIR__);
+        $cli = function (array $args) use ($root, $dir, $env): array {
+            $cmd = 'THREEU_PLUGIN_DIR=' . escapeshellarg($root . '/source') . ' THREEU_STATE_DIR=' . escapeshellarg($dir)
+                . ' THREEU_FLASH_DIR=' . escapeshellarg($dir);
+            foreach ($env as $k => $v) $cmd .= " $k=" . escapeshellarg($v);
+            $cmd .= ' ' . escapeshellarg($root . '/tools/php') . ' ' . escapeshellarg($root . '/source/scripts/3u');
+            foreach ($args as $a) $cmd .= ' ' . escapeshellarg($a);
+            exec($cmd . ' 2>&1', $out, $code);
+            return [implode("\n", $out), $code];
+        };
+        $lock = fopen("$dir/3u.lock", 'c');
+        flock($lock, LOCK_EX);
+        [$out, $code] = $cli(['ab-hook', 'guard', '--then-check']);
+        T::eq(0, $code, 'control: while the link holds the guard line runs no check' . ($code ? " ($out)" : ''));
+        $cfg = threeu_json_read($cfgFile);
+        $cfg['postRunScript'] = '';
+        file_put_contents($cfgFile, json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        [$out, $code] = $cli(['ab-hook', 'guard', '--then-check']);
+        T::ok(str_contains($out, 'turned off'), 'link lost: the guard falls back');
+        T::eq(2, $code, 'and runs the check that was due (here busy: the test holds the run lock)');
+        T::ok(str_contains((string)@file_get_contents("$dir/3u.cron"), 'check --auto'), 'and the check is back on the schedule');
+        // a guard line left behind while the setting is off (its rewrite failed): the check still runs
+        file_put_contents("$dir/3u.cron", "0 3 * * * x ab-hook guard --then-check\n");
+        [$out, $code] = $cli(['ab-hook', 'guard', '--then-check']);
+        T::eq(2, $code, 'a guard line left behind while off still runs the due check');
+        T::ok(str_contains((string)@file_get_contents("$dir/3u.cron"), 'check --auto'), 'and puts the check line back');
+        flock($lock, LOCK_UN); fclose($lock);
+        threeu_rrmdir($dir);
+        threeu_rrmdir($ab);
+    }
+
+    /**
      * The optional GitHub token is write-only through api.php: save-settings
      * persists it to settings.json on the flash path; get-settings says only
      * THAT one is stored (tokenSet), never its value; an empty field keeps it,

@@ -41,6 +41,16 @@ final class Cron {
         return $expr . ' ' . $this->runnerPath . ' check --auto >/dev/null 2>&1';
     }
 
+    /**
+     * While Run after Appdata Backup is on (AppdataBackupHook): at the saved
+     * schedule's time 3U only checks that Appdata Backup still runs its hook.
+     * If not, it runs on this schedule again, starting with this run: the
+     * check that time was due for follows at once (--then-check).
+     */
+    public function guardLine(string $expr): string {
+        return $expr . ' ' . $this->runnerPath . ' ab-hook guard --then-check >/dev/null 2>&1';
+    }
+
     /** Returns null when the job is already installed, true when written, false on failure. */
     public function install(string $jobLine): ?bool {
         $current = is_file($this->cronFile) ? trim((string)@file_get_contents($this->cronFile)) : '';
@@ -54,7 +64,6 @@ final class Cron {
         $this->exec(threeu_paths()['updateCron']);
         return true;
     }
-
 
     private function exec(string $cmd): void {
         if ($this->executor !== null) ($this->executor)($cmd);

@@ -138,6 +138,10 @@
       var d = api('save-settings', body);
       d.done(function () { state.settings = s; });
       return d.promise();
+    },
+    /* Run after Appdata Backup: on or off at once (api.php set-ab-hook) */
+    abHook: function (enable) {
+      return api('set-ab-hook', { enable: !!enable });
     }
   };
 

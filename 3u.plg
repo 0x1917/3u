@@ -61,6 +61,11 @@
       # first install only: say what 3U now does, and which other update tools it covers
       "&plugdir;/scripts/3u" advise --notify
     fi
+    # Run after Appdata Backup: hear about plugin removals, so a removed Appdata Backup
+    # puts 3U back on its own schedule at once (scripts/plugin-post-hook)
+    if [ -d /usr/local/emhttp/plugins/dynamix.plugin.manager/post-hooks ]; then
+      ln -sf "&plugdir;/scripts/plugin-post-hook" /usr/local/emhttp/plugins/dynamix.plugin.manager/post-hooks/3u
+    fi
     "&plugdir;/scripts/3u" cron
     /usr/local/sbin/update_cron
     logger -t 3u "installed &version;"
@@ -71,6 +76,11 @@
 
   <FILE Run="/bin/bash" Method="remove">
     <INLINE>
+    # Run after Appdata Backup: take 3U's hook out of Appdata Backup's post-run
+    # setting, or every backup would log a missing script (a user's own script stays),
+    # and put back the update settings 3U turned off there
+    rm -f /usr/local/emhttp/plugins/dynamix.plugin.manager/post-hooks/3u
+    "&plugdir;/scripts/3u" ab-hook release
     rm -f /boot/config/plugins/3u/3u.cron
     # the announced-update ledger is derived state, not a setting: a reinstall
     # must announce what is waiting, not stay silent on an old record

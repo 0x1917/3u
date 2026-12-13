@@ -56,7 +56,9 @@ same name.
 | Check         | `include/Check.php`                                       | The check, the row projections, and the automatic phase                        |
 | Updates       | `include/Updater.php`                                     | Apply one update, a set, or the automatic plan                                 |
 | Notifications | `include/Notify.php`                                      | Send notices through the dynamix notify script                                 |
+| Backup hook   | `include/AppdataBackupHook.php`, `scripts/ab-post-run`    | Run after Appdata Backup: its settings, 3U's cron line, and the hook it runs   |
 | Runner        | `scripts/3u`                                              | The CLI, used by the webGUI and cron                                           |
+| Plugin hook   | `scripts/plugin-post-hook`                                | Linked into the plugin manager's post-hooks: notices Appdata Backup's removal  |
 | Frontend      | `javascript/threeu/*.js`, `javascript/threeu-settings.js` | Render the data and start runs. The build joins the fragments into `threeu.js` |
 | Pages         | `pages/*.page`                                            | Dynamix page headers and the empty containers the frontend fills               |
 | Styles        | `sheets/threeu.css`                                       | The page design                                                                |
@@ -71,6 +73,7 @@ every run and flash wears with each write.
 | -------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------- |
 | `/boot/config/plugins/3u/settings.json`                  | Settings                                                       | Permanent                       |
 | `/boot/config/plugins/3u/3u.cron`                        | Schedule                                                       | Permanent                       |
+| `/boot/config/plugins/3u/appdata-backup.json`            | Run after Appdata Backup is on, and what 3U changed there      | Permanent, while it is on       |
 | `/usr/local/emhttp/state/plugins/3u/state.json`          | Last check and last update run                                 | RAM, kept across a clean reboot |
 | `/usr/local/emhttp/state/plugins/3u/cache.json`          | Release-note and registry cache                                | RAM, kept across a clean reboot |
 | `/usr/local/emhttp/state/plugins/3u/announced.json`      | Updates already notified                                       | RAM, kept across a clean reboot |

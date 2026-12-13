@@ -1,0 +1,9 @@
+#!/bin/bash
+# 3U — the plugin manager runs every script in dynamix.plugin.manager/post-hooks
+# after a plugin install, update or remove, as: plugin <method> <plugin> <error>.
+# After a removal 3U checks that Appdata Backup still runs its hook when Run after
+# Appdata Backup is on; if Appdata Backup was the plugin removed, 3U goes back to
+# its saved schedule at once and says so (3u ab-hook guard).
+[ "$2" = remove ] || exit 0
+[ -x /usr/local/emhttp/plugins/3u/scripts/3u ] || exit 0
+exec /usr/local/emhttp/plugins/3u/scripts/3u ab-hook guard

@@ -1,0 +1,39 @@
+#!/usr/bin/php -q
+<?php
+/**
+ * 3U — Appdata Backup's post-run hook. Settings > Run after Appdata Backup
+ * puts this path into Appdata Backup's "Post-run script"; Appdata Backup runs it
+ * at the end of every backup as
+ *
+ *   ab-post-run post-run <destination> <true|false>
+ *
+ * where the last argument is true only when the backup had no error. 3U's
+ * check and automatic phase (`3u check --auto`) run only then, right after a
+ * fresh backup; after a failed backup nothing is updated. A user's own post-run script can call this one with `"$@"`.
+ *
+ * Exit: always 0. The backup itself went fine, so 3U's own outcome (2 busy,
+ * 3 some updates failed, 4 Docker or the network down) goes to the syslog with
+ * its code, not back to Appdata Backup, which would log it as a warning about
+ * the backup.
+ */
+require_once __DIR__ . '/../include/helpers.php';
+
+$event = $argv[1] ?? '';
+$success = $argv[3] ?? '';
+if ($event !== 'post-run' || $success !== 'true') {
+    $why = $event !== 'post-run' ? "called as '{$event}', not post-run" : 'the backup did not succeed';
+    $msg = "after Appdata Backup: no check or automatic updates, {$why}";
+    threeu_logger($msg);
+    echo $msg, "\n";
+    exit(0);
+}
+
+// test seam: the runner tests stub the runner, as THREEU_PLUGIN_CLI stubs `plugin`
+$runner = getenv('THREEU_RUNNER') ?: __DIR__ . '/3u';
+passthru(escapeshellarg($runner) . ' check --auto', $code);
+$what = [0 => 'done', 2 => 'busy: another 3U run holds the lock', 3 => 'some updates failed',
+         4 => 'Docker or the network is down'][$code] ?? 'failed';
+$msg = "after Appdata Backup: check --auto exit {$code} ({$what})";
+threeu_logger($msg);
+echo $msg, "\n";
+exit(0);

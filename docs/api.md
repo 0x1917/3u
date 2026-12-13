@@ -28,6 +28,7 @@ and request token. A request without a valid session gets HTTP 403.
 | `invalid_payload` | A field failed validation; `error.fields` has the details                |
 | `not_found`       | The id is not in the current state                                       |
 | `cron_failed`     | `save-settings` saved the settings but could not write the cron schedule |
+| `ab_hook_refused` | `set-ab-hook` left Appdata Backup unchanged; `message` says why          |
 
 ### `get-status`
 
@@ -119,13 +120,14 @@ the image names no repository path.
 
 ### `get-settings`
 
-| Field        | Meaning                                                        |
-| ------------ | -------------------------------------------------------------- |
-| `settings`   | The active settings, with `github.token` always `""`           |
-| `tokenSet`   | A GitHub token is stored. No endpoint returns the token itself |
-| `defaults`   | The shipped defaults                                           |
-| `cronActive` | The active cron expression, or null                            |
-| `warnings`   | Settings warnings, including a corrupt file                    |
+| Field           | Meaning                                                        |
+| --------------- | -------------------------------------------------------------- |
+| `settings`      | The active settings, with `github.token` always `""`           |
+| `tokenSet`      | A GitHub token is stored. No endpoint returns the token itself |
+| `defaults`      | The shipped defaults                                           |
+| `cronActive`    | The active cron expression, or null                            |
+| `appdataBackup` | Run after Appdata Backup: see `set-ab-hook`                    |
+| `warnings`      | Settings warnings, including a corrupt file                    |
 
 ### `save-settings`
 
@@ -159,6 +161,36 @@ For a container, 3U finds the recorded release by the image's revision label,
 then its version label, then `upstreamVersion` and its spelling variants. GitHub
 failures are also written to syslog under the tag `3u`.
 
+### `set-ab-hook`
+
+Input: `enable` (boolean). Turns Run after Appdata Backup on or off (see
+[configuration](configuration.md#run-after-appdata-backup)): on sets Appdata
+Backup's `postRunScript` to 3U's hook, sets its "Update containers after
+backup?" values to `no` where they say `yes`, and swaps 3U's cron line for the
+guard line; off puts back what 3U changed. `cronActive`, here and in
+`get-settings`, is null while it is on.
+
+```json
+{ "ok": true, "data": { "changed": true, "message": "on", "appdataBackup": { "state": "on" }, "cronActive": null } }
+```
+
+`appdataBackup` (also in `get-settings`):
+
+| Field        | Meaning                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `state`      | `missing`, `unconfigured`, `unreadable`, `on`, `off`, `other` (the user's own script), or `lost` (see `lostReason`)      |
+| `script`     | The post-run script Appdata Backup runs now, or `""`                                                                     |
+| `hook`       | 3U's hook script                                                                                                         |
+| `busy`       | A backup is running; nothing is written until it ends                                                                    |
+| `extraOwn`   | Appdata Backup's extra schedule runs its own post-run script, so 3U doesn't run after those backups                      |
+| `lostReason` | Why 3U no longer runs after Appdata Backup while the setting is on                                                       |
+| `turnedOff`  | The Appdata Backup values 3U set to `no`, which come back when it is turned off                                          |
+| `fellBack`   | `{reason, at}` when 3U last turned the setting off by itself (kept in RAM; cleared when turned on), or `null`            |
+
+It refuses (`ab_hook_refused`) when Appdata Backup isn't installed, has no
+readable `config.json` yet, or is running a backup, and refuses to turn on over a
+post-run script that isn't 3U's.
+
 ### `notify-test`
 
 Sends a sample "updates available" notification with the subject
@@ -189,8 +221,9 @@ The runner is `/usr/local/emhttp/plugins/3u/scripts/3u`.
 | `3u update container <name>`                         | Update one container                                                                                                                                 |
 | `3u update-all plugins [--force \| --only <ids>]`    | Apply every flagged plugin update, held ones included. `--only id,id` applies just those; `--force` applies the whole list regardless of eligibility |
 | `3u update-all containers [--force \| --only <ids>]` | The same for containers                                                                                                                              |
-| `3u cron`                                            | Install or repair the cron line                                                                                                                      |
+| `3u cron`                                            | Install or repair the cron line (the guard line while Run after Appdata Backup is on)                                                                |
 | `3u selftest`                                        | Test the directories, the network, Docker, and the notify script                                                                                     |
+| `3u ab-hook on\|off\|status`                         | Run after Appdata Backup from a shell (see `set-ab-hook`); exit 1 when refused. Its cron line runs `guard --then-check`                              |
 | `3u advise [--notify]`                               | List the other update tools that are on and how to turn each off; `--notify` sends it as the `3U: Installed` notice                                  |
 | `3u version`                                         | Print the version                                                                                                                                    |
 

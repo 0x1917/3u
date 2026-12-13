@@ -58,8 +58,11 @@ CORE=(
   usr/local/emhttp/plugins/3u/include/Updater.php
   usr/local/emhttp/plugins/3u/include/Notify.php
   usr/local/emhttp/plugins/3u/include/Cron.php
+  usr/local/emhttp/plugins/3u/include/AppdataBackupHook.php
   usr/local/emhttp/plugins/3u/scripts/3u
   usr/local/emhttp/plugins/3u/scripts/pull-image
+  usr/local/emhttp/plugins/3u/scripts/ab-post-run
+  usr/local/emhttp/plugins/3u/scripts/plugin-post-hook
   usr/local/emhttp/plugins/3u/event/stopping
 )
 FRONTEND=(
@@ -117,7 +120,7 @@ trap 'rm -rf "$STAGE"' EXIT
 threeu_stage source "$STAGE/$PAYLOAD_REL"
 find "$STAGE" -type d -exec chmod 755 {} +
 find "$STAGE" -type f -exec chmod 644 {} \;
-chmod 755 "$STAGE/$PAYLOAD_REL/scripts/3u" "$STAGE/$PAYLOAD_REL/scripts/pull-image"
+chmod 755 "$STAGE/$PAYLOAD_REL/scripts/3u" "$STAGE/$PAYLOAD_REL/scripts/pull-image" "$STAGE/$PAYLOAD_REL/scripts/ab-post-run" "$STAGE/$PAYLOAD_REL/scripts/plugin-post-hook"
 # emhttp_event runs only executable event scripts
 chmod 755 "$STAGE/$PAYLOAD_REL/event/stopping"
 

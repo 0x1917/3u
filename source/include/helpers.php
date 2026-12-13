@@ -44,7 +44,16 @@ function threeu_paths(array $overrides = []): array {
         'caPlugin'      => '/var/log/plugins/ca.update.applications.plg',
         // the other update tools 3U replaces (threeu_other_updaters)
         'dynamixFlash'  => '/boot/config/plugins/dynamix',
-        'appdataBackupConfig' => '/boot/config/plugins/appdata.backup/config.json',
+        // Appdata Backup's own files (the tests root them in a scratch tree, THREEU_AB_ROOT)
+        'appdataBackupConfig' => (getenv('THREEU_AB_ROOT') ?: '') . '/boot/config/plugins/appdata.backup/config.json',
+        // Run after Appdata Backup (AppdataBackupHook): installed while its .plg is on the flash
+        // drive (3U installs first at boot, before /var/log/plugins has Appdata Backup's), and a
+        // backup runs while its state file does
+        'appdataBackupPlugin' => (getenv('THREEU_AB_ROOT') ?: '') . '/boot/config/plugins/appdata.backup.plg',
+        'appdataBackupRunning' => (getenv('THREEU_AB_ROOT') ?: '') . '/tmp/appdata.backup/running',
+        'abHookScript'  => THREEU_PLUGIN_DIR . '/scripts/ab-post-run',
+        // what 3U changed in Appdata Backup's settings while Run after Appdata Backup is on
+        'abStateFile'   => THREEU_FLASH_DIR . '/appdata-backup.json',
         'fcpPlugin'     => '/var/log/plugins/fix.common.problems.plg',
         // its "Check if Docker containers have updates?" setting (dockerContainerCheck)
         'fcpSettings'   => '/boot/config/plugins/fix.common.problems/settings.json',
@@ -137,7 +146,9 @@ function threeu_other_updaters(array $P): array {
             $own = (string)($c['updateContainer'] ?? '');
             if (($own === '' ? $default : $own) === 'yes') {
                 $out[] = ['name' => 'Appdata Backup',
-                    'action' => 'Settings > Appdata Backup: set "Update containers after backup" to No, in its defaults and for each container'];
+                    'action' => 'Settings > Appdata Backup: set "Update containers after backup" to No, in its defaults and for each container. '
+                        . 'Or turn on Run after Appdata Backup in 3U Settings, which does that for you: 3U then runs after each '
+                        . 'successful backup run, so updates follow a fresh backup'];
                 break;
             }
         }

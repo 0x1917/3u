@@ -194,6 +194,7 @@
   var LOADED = null;      /* the last settings object the backend served */
   var TOKEN_SET = false;  /* a token is stored; its value never reaches the page */
   var CRON_ACTIVE = null; /* the cron line active on this server */
+  var AB_HOOK = null;     /* Run after Appdata Backup: the server's AppdataBackupHook status */
   var DIRTY_SHOWN = false;/* the "unsaved changes" note is on screen */
   var SAVE_FLOAT = false; /* the save button floats at the viewport foot */
   var FLOAT_WIRED = false;/* the scroll/resize listeners are registered once */
@@ -346,6 +347,63 @@
       '</label><div class="thu-field">' + control + '</div>';
   }
 
+  /* Run after Appdata Backup: what the setting is now and its button. The
+     state comes from the server (AppdataBackupHook::status); s is the last
+     loaded settings. Without Appdata Backup there is no button, only the reason. */
+  function abHookCellHtml(st, s) {
+    if (!st || !st.state) { return '<span class="threeu-sub">Appdata Backup status unavailable.</span>'; }
+    var hook = '<code>' + esc(st.hook) + ' &quot;$@&quot;</code>';
+    var html = '';
+    var btn = function (enable, label) {
+      return '<button type="button" class="thu-btn" data-tu-abhook="' + (enable ? 'on' : 'off') + '"' +
+        (st.busy ? ' disabled="disabled"' : '') + '>' + label + '</button>';
+    };
+    if (st.state === 'missing') {
+      return '<span class="threeu-sub">Not available: Appdata Backup is not installed. 3U runs on its own schedule.</span>';
+    }
+    if (st.state === 'unconfigured') {
+      return '<span class="threeu-sub">Not available yet: Appdata Backup has no settings. Save its settings page once, then come back.</span>';
+    }
+    if (st.state === 'unreadable') {
+      return '<span class="threeu-sub">Not available: Appdata Backup\'s config.json could not be read, so 3U leaves it alone.</span>';
+    }
+    if (st.state === 'other') {
+      return '<span class="threeu-sub">Appdata Backup already runs its own post-run script, <code>' + esc(st.script) +
+        '</code>; 3U leaves it in place. To run both, add this line at the end of that script: ' + hook + '</span>';
+    }
+    if (st.state === 'lost') {
+      return btn(false, '<i class="fa fa-toggle-on"></i> Turn off') +
+        ' <span class="threeu-sub">' + esc(st.lostReason || 'Appdata Backup no longer runs 3U') + '.</span>';
+    }
+    if (st.state === 'off') {
+      html += btn(true, '<i class="fa fa-toggle-off"></i> Turn on');
+    } else {
+      html += btn(false, '<i class="fa fa-toggle-on"></i> Turn off') +
+        ' <span class="threeu-sub">On: 3U runs after each successful backup.</span>';
+      if (st.turnedOff && st.turnedOff.length) {
+        html += '<div class="threeu-sub" data-tu-abtip>Turned off in Appdata Backup, and put back when you turn this off: ' +
+          esc(st.turnedOff.join(', ')) + '</div>';
+      }
+      if (!get(s, 'autoUpdate.containers')) {
+        html += '<div class="threeu-sub" data-tu-abtip>Auto-update containers is off, so after a backup 3U updates no containers.</div>';
+      }
+    }
+    if (st.extraOwn) {
+      html += '<div class="threeu-sub">Appdata Backup\'s extra schedule runs its own post-run script, so 3U does not run after those backups.</div>';
+    }
+    if (st.busy) {
+      html += '<div class="threeu-sub">A backup is running: change this after it ends.</div>';
+    }
+    return html;
+  }
+
+  /* under Frequency while Run after Appdata Backup is on: the schedule stays saved, unused */
+  function abFreqHtml(st) {
+    if (!st || st.state !== 'on') { return ''; }
+    return '<div class="threeu-sub">Run by Appdata Backup: checks and updates follow each successful backup. ' +
+      'At this time 3U only checks that Appdata Backup still runs it, and goes back to this schedule if not.</div>';
+  }
+
   /* the Buy Me a Coffee stub: centred on the landing page, left-aligned here
      to match the form edge (see COFFEE_URL) */
   function coffeeButton() {
@@ -379,8 +437,11 @@
         '<option value="weekly"' + (preset === 'weekly' ? ' selected' : '') + '>Weekly</option>' +
         '<option value="monthly"' + (preset === 'monthly' ? ' selected' : '') + '>Monthly</option>' +
         '<option value="custom"' + (preset === 'custom' ? ' selected' : '') + '>Custom</option>' +
-        '</select>') +
+        '</select><div data-tu-abfreq>' + abFreqHtml(AB_HOOK) + '</div>') +
       cronRowHtml(preset, effectiveCron(s)) +
+      rowHtml('Run after Appdata Backup',
+        esc('Runs 3U\'s check and automatic updates after each successful Appdata Backup run instead of on the schedule above, so automatic updates follow a fresh backup, and none follows a failed one. Containers that Appdata Backup skips are updated too: ignore them in 3U to hold them. On sets Appdata Backup\'s Post-run script to 3U\'s and turns off its own "Update containers after backup?"; off puts both back.'),
+        '<div data-tu-abhookcell>' + abHookCellHtml(AB_HOOK, s) + '</div>') +
       '</div></fieldset>';
 
     /* Auto-update: the two switches and the minimum age each type answers to */
@@ -659,6 +720,10 @@
     });
     $('[data-tu-save]', root).off('click').on('click', function () { doSave(); return false; });
     $('[data-tu-testnotify]', root).off('click').on('click', function () { doTestNotify(); return false; });
+    $(root).on('click.threeu', '[data-tu-abhook]', function () {
+      doAbHook($(this).attr('data-tu-abhook') === 'on');
+      return false;
+    });
     syncCronSection(root);
     syncNotifySection(root);
   }
@@ -712,6 +777,30 @@
     var why = code === 0 ? 'the notify script reported no notification' : 'notify script exit ' + code;
     return { cls: 'thu-warn',
       html: '<i class="fa fa-exclamation-circle"></i> the test notification was not sent (' + esc(why) + ')' };
+  }
+
+  /* Run after Appdata Backup: applied at once, not with Save, because it writes
+     Appdata Backup's setting rather than 3U's */
+  function doAbHook(enable) {
+    var root = document.getElementById('threeu-settings');
+    if (!window.ThreeU || !window.ThreeU.settings || typeof window.ThreeU.settings.abHook !== 'function') {
+      saveMsg('<i class="fa fa-exclamation-circle"></i> the Appdata Backup API is unavailable', 'thu-warn');
+      return;
+    }
+    $('[data-tu-abhook]', root).attr('disabled', 'disabled');
+    window.ThreeU.settings.abHook(enable)
+      .done(function (data) {
+        if (data && data.appdataBackup) { AB_HOOK = data.appdataBackup; }
+        if (data && 'cronActive' in data) { CRON_ACTIVE = data.cronActive; }
+        saveMsg('<i class="fa fa-check thu-ok"></i> Run after Appdata Backup: ' + esc((data && data.message) || ''), 'thu-ok');
+      })
+      .fail(function (err) {
+        saveMsg('<i class="fa fa-exclamation-circle"></i> ' + esc((err && err.message) || 'Appdata Backup was not changed'), 'thu-warn');
+      })
+      .always(function () {
+        $('[data-tu-abhookcell]', root).each(function () { this.innerHTML = abHookCellHtml(AB_HOOK, LOADED || {}); });
+        $('[data-tu-abfreq]', root).each(function () { this.innerHTML = abFreqHtml(AB_HOOK); });
+      });
   }
 
   function doTestNotify() {
@@ -773,6 +862,7 @@
     window.ThreeU.settings.get().done(function (data) {
       LOADED = (data && data.settings) || {};
       TOKEN_SET = !!(data && data.tokenSet);
+      AB_HOOK = (data && data.appdataBackup) ? data.appdataBackup : null;
       CRON_ACTIVE = (data && data.cronActive) ? data.cronActive : null;
       DIRTY_SHOWN = false;
       if (data && data.defaults) { }
@@ -792,6 +882,8 @@
     cronParts: cronParts,
     cronBoxesHtml: cronBoxesHtml,
     cronRowHtml: cronRowHtml,
+    abHookCellHtml: abHookCellHtml,
+    abFreqHtml: abFreqHtml,
     deliverRowHtml: deliverRowHtml,
     syncCronSection: syncCronSection,
     syncNotifySection: syncNotifySection,

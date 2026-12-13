@@ -83,4 +83,16 @@ final class OtherUpdatersTest {
         file_put_contents($P['fcpSettings'], json_encode(['dockerContainerCheck' => 'false', 'notifications' => 'all']));
         T::eq(false, $has(), 'the check off: not named, whatever its other settings');
     }
+
+    /** The Appdata Backup advice points to the route that keeps a backup before each update. */
+    public static function testAppdataBackupAdvicePointsToRunAfterBackup(): void {
+        $P = self::box();
+        file_put_contents($P['appdataBackupConfig'], json_encode(
+            ['containerSettings' => ['plex' => ['updateContainer' => 'yes', 'skip' => 'no']]]));
+        $ab = array_values(array_filter(threeu_other_updaters($P), fn ($o) => $o['name'] === 'Appdata Backup'));
+        T::ok(str_contains($ab[0]['action'] ?? '', 'Run after Appdata Backup'),
+            'the action names Run after Appdata Backup in 3U Settings');
+        T::ok(str_contains($ab[0]['action'] ?? '', '"Update containers after backup" to No'),
+            'and still says which Appdata Backup setting to change');
+    }
 }

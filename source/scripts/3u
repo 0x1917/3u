@@ -16,6 +16,7 @@
  *   3u cron
  *   3u selftest
  *   3u advise [--notify]
+ *   3u ab-hook on|off|status
  *   3u version
  */
 
@@ -160,20 +161,15 @@ case 'update-all': {
 }
 
 case 'cron': {
-    $config = new Config($P['defaultsFile'], $P['settingsFile']);
-    $settings = $config->load();
-    $cron = new Cron($P['cronFile']);
-    $line = Cron::lineFor($settings);
-    if ($line === null) {
-        fwrite(STDERR, "invalid schedule in settings\n");
+    // the saved schedule's line, or its guard line while Run after Appdata Backup is on;
+    // at boot this also notices an Appdata Backup that is gone (threeu_ab_guard)
+    threeu_ab_guard($P);
+    $r = threeu_cron_sync($P);
+    if (!$r['ok']) {
+        fwrite(STDERR, $r['error'] . "\n");
         exit(1);
     }
-    $changed = $cron->install($cron->jobLine($line));
-    if ($changed === false) {
-        fwrite(STDERR, "cron schedule write failed: {$line}\n");
-        exit(1);
-    }
-    threeu_logger($changed === true ? 'cron schedule installed: ' . $line : 'cron unchanged: ' . $line);
+    if (!$r['changed']) threeu_logger('cron unchanged: ' . ($r['active'] ?? 'checks run after Appdata Backup'));
     exit(0);
 }
 
@@ -207,6 +203,44 @@ case 'advise': {
         (new Notify($settings, null, null, $P))->installed($others);
     }
     exit(0);
+}
+
+case 'ab-hook': {
+    // Run after Appdata Backup from a shell; off from the plugin's removal, guard from its cron
+    // line and from the plugin manager's post-hook
+    $what = $argv[1] ?? '';
+    if (!in_array($what, ['on', 'off', 'status', 'guard', 'release'], true)) {
+        fwrite(STDERR, "usage: 3u ab-hook on|off|status\n");
+        exit(1);
+    }
+    $hook = new AppdataBackupHook($P);
+    if ($what === 'status') {
+        $st = $hook->status();
+        echo $st['state'], $st['state'] === 'other' ? ': ' . $st['script'] : '',
+            $st['state'] === 'lost' ? ': ' . $st['lostReason'] : '', "\n";
+        exit(0);
+    }
+    if ($what === 'guard') {
+        $why = threeu_ab_guard($P);
+        if ($why !== '') echo "turned off: {$why}\n";
+        // from the cron line: this was the schedule's time. If the setting is off now (turned off
+        // here, by another guard at the same moment, or earlier with a cron rewrite that failed),
+        // put the schedule's line back and run the check it stood in for
+        if (in_array('--then-check', array_slice($argv, 2), true) && !AppdataBackupHook::isOn($P)) {
+            threeu_cron_sync($P);
+            exit((new Check())->run(true));
+        }
+        exit(0);
+    }
+    if ($what === 'release') {
+        // the plugin's removal: its hook script goes with it, so a running backup does not hold this up
+        $r = $hook->restore();
+        if ($r['changed'] || !$r['ok']) echo 'Run after Appdata Backup: ', $r['message'], "\n";
+        exit($r['ok'] ? 0 : 1);
+    }
+    $r = $hook->set($what === 'on');
+    echo $r['message'], "\n";
+    exit($r['ok'] ? 0 : 1);
 }
 
 case 'version':
