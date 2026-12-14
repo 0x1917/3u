@@ -80,4 +80,23 @@ final class DonationButtonTest {
         T::ok(str_contains($rule, 'display: flex') && str_contains($rule, 'justify-content: space-between'),
             'the settings header puts the brand and the stub on one row, spread apart');
     }
+
+    /** The bitcoin stub: one per page, the same treatment as the coffee stub. */
+    public static function testBothPagesCarryOneBitcoinStub(): void {
+        foreach (['pages/ThreeU.page', 'pages/ThreeUSettings.page'] as $page) {
+            $html = self::source($page);
+            T::eq(1, preg_match_all('/data-tu-bitcoin="stub"/', $html),
+                "$page: carries exactly one bitcoin stub");
+            preg_match('/<a[^>]*thu-bitcoin[^>]*>.*?<\/a>/s', $html, $m);
+            $tag = $m[0] ?? '';
+            T::ok(str_contains($tag, 'class="thu-btn thu-bitcoin"'),
+                "$page: the bitcoin stub uses the shared button treatment");
+            T::ok(str_contains($tag, 'href="https://mempool.space/address/bc1'),
+                "$page: the bitcoin stub points at the project's address");
+            T::ok(str_contains($tag, 'target="_blank"') && str_contains($tag, 'rel="noopener noreferrer"'),
+                "$page: the bitcoin stub opens in a new tab without a referrer");
+            T::ok(str_contains($tag, '><i class="fa fa-btc"></i> Donate Bitcoin</a>'),
+                "$page: the bitcoin stub carries the shared glyph and label");
+        }
+    }
 }

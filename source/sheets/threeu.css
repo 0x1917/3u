@@ -1157,15 +1157,22 @@ pre.threeu-changelog a:hover,
 .thu-btn.thu-coffee { border-color: rgba(224, 165, 60, 0.55); color: var(--tu-amber); }
 .thu-btn.thu-coffee:hover { background-color: rgba(224, 165, 60, 0.14) !important; border-color: var(--tu-amber); }
 
+.thu-btn.thu-bitcoin { border-color: rgba(247, 147, 26, 0.55); color: #f7931a; }
+.thu-btn.thu-bitcoin:hover { background-color: rgba(247, 147, 26, 0.14) !important; border-color: #f7931a; }
+
 /* the donation row: in the flow, centred (the landing page); never over the
    pane above or in the webGUI's nav-button corner */
 .threeu-donate {
   display: flex;
   justify-content: center;
+  gap: var(--tu-space);
   margin: calc(2 * var(--tu-space)) 0;
 }
 
 .threeu-donate--left { justify-content: flex-start; }
+
+/* the header pair on the settings page: no row margins, the header owns the spacing */
+.threeu-donate--inline { margin: 0; }
 
 .thu-ok { color: var(--tu-green); }
 .thu-warn { color: var(--tu-amber); }
