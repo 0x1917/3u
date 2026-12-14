@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Plugin>
-  <Name>3U - Unraid Update Utility</Name>
+  <Name>Unraid Update Utility</Name>
   <PluginURL>https://github.com/0x1917/3u/releases/latest/download/3u.plg</PluginURL>
   <PluginAuthor>0x1917</PluginAuthor>
   <Support>https://forums.unraid.net/topic/201583-plugin-3u-unraid-update-utility/</Support>
@@ -14,6 +14,7 @@
   <Screenshot>https://raw.githubusercontent.com/0x1917/3u/master/assets/screenshots/settings.png</Screenshot>
   <Screenshot>https://raw.githubusercontent.com/0x1917/3u/master/assets/screenshots/home.png</Screenshot>
   <License>AGPL-3.0</License>
+  <ExtraSearchTerms>3u updater updates updating changelog log release tool utility docker plugin semver calver github api</ExtraSearchTerms>
   <DonateLink>https://buymeacoffee.com/0x1917</DonateLink>
   <DonateText>Appreciate my work? Show your support.</DonateText>
 </Plugin>
