@@ -22,7 +22,7 @@ Tabs="true"
        title="Buy me a coffee: support 3U development"><i class="fa fa-coffee"></i> Buy me a coffee</a>
     <a class="thu-btn thu-bitcoin" href="https://mempool.space/address/bc1phghtuhq5l9et7yd47u8lx8jpdxgshpu7kpctcjm0688mc86wj97sz8crw6"
        target="_blank" rel="noopener noreferrer" data-tu-bitcoin="stub"
-       title="Donate Bitcoin: support 3U development"><i class="fa fa-btc"></i> Donate Bitcoin</a>
+       title="Bitcoin: support 3U development"><i class="fa fa-btc"></i> Bitcoin</a>
   </div>
 </div>
 

@@ -35,16 +35,16 @@ Unknown top-level keys are kept, with a warning.
 The whole object is validated before it is written. A failed save leaves the
 file unchanged and returns an error for each bad field.
 
-| Field                            | Rule                                        |
-| -------------------------------- | ------------------------------------------- |
-| `version`                        | `1`                                         |
-| `*.ignored`                      | Ids matching `^[A-Za-z0-9][A-Za-z0-9._-]*$` |
-| `schedule.preset`                | One of the six presets                      |
-| `schedule.cron`                  | A valid five-field cron expression          |
-| `autoUpdate.*`, `notify.enabled` | Boolean                                     |
-| `notify.bitmask`                 | Integer 0 to 7                              |
-| `releaseAge.*`                   | Integer 0 to 365                            |
-| `github.token`, `dockerhub.token`, `dockerhub.username` | String (no other keys in its section) |
+| Field                                                   | Rule                                        |
+| ------------------------------------------------------- | ------------------------------------------- |
+| `version`                                               | `1`                                         |
+| `*.ignored`                                             | Ids matching `^[A-Za-z0-9][A-Za-z0-9._-]*$` |
+| `schedule.preset`                                       | One of the six presets                      |
+| `schedule.cron`                                         | A valid five-field cron expression          |
+| `autoUpdate.*`, `notify.enabled`                        | Boolean                                     |
+| `notify.bitmask`                                        | Integer 0 to 7                              |
+| `releaseAge.*`                                          | Integer 0 to 365                            |
+| `github.token`, `dockerhub.token`, `dockerhub.username` | String (no other keys in its section)       |
 
 ## Schedule
 

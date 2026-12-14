@@ -109,16 +109,16 @@ migration. Deleting the file is always safe.
   `empty`. A failure never replaces a stored success. Changing the GitHub token
   drops every cached GitHub failure.
 
-| Key                               | Holds                                                                   | TTL                         |
-| --------------------------------- | ----------------------------------------------------------------------- | --------------------------- |
-| `regcfg:<host>/<repo>:<digest>`   | Image config: version label, build date, title, ref name, source commit | 168 h                       |
-| `regmap:<host>/<repo>`            | Release-shaped tags and the digest each points at                       | 168 h                       |
-| `regdigest:<host>/<repo>:<tag>`   | Only a failed read of a tag's digest                                    | Errors only                 |
-| `ghlist:<repo>`                   | The newest releases (10 per request, falling back to 5 or 3)            | 24 h                        |
-| `ghtag:<repo>:<tag>`, `gh:<repo>` | One release by tag; the latest release                                  | 24 h                        |
-| `ghtags:<repo>`                   | Tags and their commits, to match an image's source commit               | 24 h                        |
-| `ghcommit:<repo>:<tag>`           | The tagged commit's subject, for a release with an empty body           | 24 h                        |
-| `plg:<id>`                        | A plugin's `<CHANGES>` from its staged `.plg`                           | 24 h                        |
+| Key                               | Holds                                                                   | TTL         |
+| --------------------------------- | ----------------------------------------------------------------------- | ----------- |
+| `regcfg:<host>/<repo>:<digest>`   | Image config: version label, build date, title, ref name, source commit | 168 h       |
+| `regmap:<host>/<repo>`            | Release-shaped tags and the digest each points at                       | 168 h       |
+| `regdigest:<host>/<repo>:<tag>`   | Only a failed read of a tag's digest                                    | Errors only |
+| `ghlist:<repo>`                   | The newest releases (10 per request, falling back to 5 or 3)            | 24 h        |
+| `ghtag:<repo>:<tag>`, `gh:<repo>` | One release by tag; the latest release                                  | 24 h        |
+| `ghtags:<repo>`                   | Tags and their commits, to match an image's source commit               | 24 h        |
+| `ghcommit:<repo>:<tag>`           | The tagged commit's subject, for a release with an empty body           | 24 h        |
+| `plg:<id>`                        | A plugin's `<CHANGES>` from its staged `.plg`                           | 24 h        |
 
 **Answers that can move are never stored.** A tag's digest (one manifest
 `HEAD`, free on Docker Hub) and a config read by tag are fetched fresh on every

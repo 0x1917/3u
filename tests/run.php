@@ -512,16 +512,16 @@ $brandDir = $ROOT . '/assets/icons';
 // the 48 px icon in assets/icons/ ships as plugins/3u/3u.png (build/stage.sh): the
 // Plugins-page row icon (3u.plg icon="3u.png") and the page logo. dynamix's
 // icon() looks in images/ first, then the plugin root, where this one lands.
-$payloadIcon = $brandDir . '/3u-icon-48.png';
+$payloadIcon = $brandDir . '/icon-48.png';
 $plgRaw = (string)file_get_contents($plgPath);
 if (!preg_match('/<PLUGIN\b[^>]*\bicon="([^"]*)"/s', $plgRaw, $im)) {
     echo "  FAIL: 3u.plg has no icon attribute\n"; $bad++;
 } elseif ($im[1] !== '3u.png') {
     echo "  FAIL: icon=\"{$im[1]}\" is not the shipped 3u.png\n"; $bad++;
 } elseif (!is_file($payloadIcon)) {
-    echo "  FAIL: assets/icons/3u-icon-48.png, the shipped icon, is missing\n"; $bad++;
+    echo "  FAIL: assets/icons/icon-48.png, the shipped icon, is missing\n"; $bad++;
 } else {
-    echo "  ok icon=\"3u.png\" <- assets/icons/3u-icon-48.png\n";
+    echo "  ok icon=\"3u.png\" <- assets/icons/icon-48.png\n";
 }
 $buildRaw = (string)file_get_contents($ROOT . '/build/build.sh');
 if (!str_contains($buildRaw, 'usr/local/emhttp/plugins/3u/3u.png')) {

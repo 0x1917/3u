@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="40" viewBox="0 0 112 40" role="img" aria-label="Donate Bitcoin">
+  <title>Donate Bitcoin</title>
+  <rect x="0.5" y="0.5" width="111" height="39" rx="10" fill="#ffffff" stroke="#e3ded4"/>
+  <circle cx="29" cy="20" r="9.5" fill="#F7931A"/>
+  <text x="29" y="24.8" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#ffffff">&#8383;</text>
+  <text x="46" y="25" font-family="-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="600" letter-spacing=".1" fill="#17140f">Bitcoin</text>
+</svg>

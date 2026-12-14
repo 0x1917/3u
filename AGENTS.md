@@ -29,6 +29,7 @@ schedule. It ships as a `.plg` manifest and a `.txz` package, and is public.
 | `build/build.sh` | Lint, check the exact payload list, package, stamp                                                                                                |
 | `build/stage.sh` | Lays out `source/` as installed (shared with deploys)                                                                                             |
 | `source/`        | The payload, installed to `/usr/local/emhttp/plugins/3u/`. JS is authored as fragments in `source/javascript/threeu/` and joined into `threeu.js` |
+| `assets/`        | Icons the build stages, plus the README banner, badges, and the CA screenshots                                                                    |
 | `tests/`         | Zero-dependency runner, tests, fixtures                                                                                                           |
 | `tools/`         | Dev PHP provisioning and deploy scripts                                                                                                           |
 | `docs/`          | User and developer docs                                                                                                                           |

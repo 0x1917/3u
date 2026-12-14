@@ -20,5 +20,5 @@ threeu_stage() { # <source-dir> <out-dir>
     cat "$src/javascript/threeu"/*.js > "$tmpjs"
     mv "$tmpjs" "$out/javascript/threeu.js"
   fi
-  cp "$src/../assets/icons/3u-icon-48.png" "$out/3u.png"
+  cp "$src/../assets/icons/icon-48.png" "$out/3u.png"
 }

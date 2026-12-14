@@ -18,7 +18,7 @@
  */
 final class BrandMarkTest {
     /** The mark master. */
-    private const MASTER = '3u-icon.svg';
+    private const MASTER = 'icon.svg';
 
     /** Upright: no rotation. */
     private const ANGLE = 0.0;

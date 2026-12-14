@@ -79,7 +79,7 @@ beside the status, not in place of it.
 | ------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------- |
 | `update available` | green  | A newer version is ready                                                                                               |
 | `pending`          | orange | Younger than the minimum release age; only automatic updates wait                                                      |
-| `major`            | teal   | A new semver major version; with **Exclude major versions** on, only automatic updates wait                               |
+| `major`            | teal   | A new semver major version; with **Exclude major versions** on, only automatic updates wait                            |
 | `ineligible`       | yellow | Compose owns the container                                                                                             |
 | `pinned`           | blue   | Fixed tag; Upstream shows the tag                                                                                      |
 | `error`            | red    | See *A row shows an error*                                                                                             |

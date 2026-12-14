@@ -38,7 +38,7 @@ Returns the state document. No input.
 | `lastCheck`       | string or null  | ISO 8601 time of the last completed check                                                                                   |
 | `checking`        | boolean         | A check is running                                                                                                          |
 | `checkingPid`     | integer or null | Its process id                                                                                                              |
-| `caConflict`      | boolean         | Auto Update Applications Plugin also updates items 3U updates automatically                                                |
+| `caConflict`      | boolean         | Auto Update Applications Plugin also updates items 3U updates automatically                                                 |
 | `otherUpdaters`   | array           | Other tools that check or update what 3U handles, as `{name, action}`; `action` says how to turn it off                     |
 | `settingsDigest`  | string          | Short digest of the active settings                                                                                         |
 | `lastError`       | string or null  | Run-level failure: `network`, `docker`, or `partial` (a whole phase produced nothing). Item failures stay on their row      |
@@ -71,7 +71,7 @@ container: id, name, image, tag, registry, running, manager, hasTemplate, webui,
 | `available`                   | Upstream is newer                                                                                                                                       |
 | `flagged`                     | The update is on offer: `available` and not `ignored`                                                                                                   |
 | `ignored`                     | On its scope's ignore list. The row keeps `available` and its versions                                                                                  |
-| `majorBump`                   | The update is a new semver major version (wears the `major` chip beside its status pill, held or not)                                                  |
+| `majorBump`                   | The update is a new semver major version (wears the `major` chip beside its status pill, held or not)                                                   |
 | `heldReason`                  | `age`: the automatic phase waits for the minimum release age; `major`: a semver major bump while `autoUpdate.skipMajor` is on. Does not clear `flagged` |
 | `autoEligible`                | The automatic phase would apply this update                                                                                                             |
 | `actionable`                  | The row has an update path                                                                                                                              |
@@ -119,14 +119,14 @@ the image names no repository path.
 
 ### `get-settings`
 
-| Field        | Meaning                                                        |
-| ------------ | -------------------------------------------------------------- |
-| `settings`   | The active settings, with `github.token` and `dockerhub.token` always `""` |
-| `tokenSet`   | A GitHub token is stored. No endpoint returns the token itself |
-| `dockerhubTokenSet` | A Docker Hub token is stored                           |
-| `defaults`   | The shipped defaults                                           |
-| `cronActive` | The active cron expression, or null (null when the schedule is off or invalid) |
-| `warnings`   | Settings warnings, including a corrupt file                    |
+| Field               | Meaning                                                                        |
+| ------------------- | ------------------------------------------------------------------------------ |
+| `settings`          | The active settings, with `github.token` and `dockerhub.token` always `""`     |
+| `tokenSet`          | A GitHub token is stored. No endpoint returns the token itself                 |
+| `dockerhubTokenSet` | A Docker Hub token is stored                                                   |
+| `defaults`          | The shipped defaults                                                           |
+| `cronActive`        | The active cron expression, or null (null when the schedule is off or invalid) |
+| `warnings`          | Settings warnings, including a corrupt file                                    |
 
 ### `save-settings`
 

@@ -95,7 +95,7 @@ final class DonationButtonTest {
                 "$page: the bitcoin stub points at the project's address");
             T::ok(str_contains($tag, 'target="_blank"') && str_contains($tag, 'rel="noopener noreferrer"'),
                 "$page: the bitcoin stub opens in a new tab without a referrer");
-            T::ok(str_contains($tag, '><i class="fa fa-btc"></i> Donate Bitcoin</a>'),
+            T::ok(str_contains($tag, '><i class="fa fa-btc"></i> Bitcoin</a>'),
                 "$page: the bitcoin stub carries the shared glyph and label");
         }
     }

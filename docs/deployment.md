@@ -1,10 +1,10 @@
 # Deploying to a test server
 
-| Command               | What it does                                                                                                                                  |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make deploy`         | Builds the package, uploads it to flash, installs it with Unraid's plugin manager, and verifies the version and every file                    |
-| `make deploy-payload` | Copies `source/` into the plugin's RAM directory and verifies it. Seconds; nothing on flash changes                                           |
-| `make deploy-preview` | Shows what `make deploy` would do, changing nothing                                                                                           |
+| Command               | What it does                                                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `make deploy`         | Builds the package, uploads it to flash, installs it with Unraid's plugin manager, and verifies the version and every file |
+| `make deploy-payload` | Copies `source/` into the plugin's RAM directory and verifies it. Seconds; nothing on flash changes                        |
+| `make deploy-preview` | Shows what `make deploy` would do, changing nothing                                                                        |
 
 Use `make deploy` the first time, and whenever the manifest, the file list, or
 anything on the Plugins page changes. Use `make deploy-payload` while editing,

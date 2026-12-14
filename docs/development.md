@@ -2,12 +2,12 @@
 
 ## Tools
 
-| Tool                   | Use                                                                    |
-| ---------------------- | ---------------------------------------------------------------------- |
-| PHP 8.4+ CLI           | Tests and the build; needs the `simplexml`, `dom`, and `curl` modules  |
-| bash, tar, xz, perl    | The build                                                              |
-| make, ssh, tar, md5sum | Deploying ([deployment.md](deployment.md))                             |
-| node                   | JavaScript tests (`make test-js`); lint skips its JS check without it  |
+| Tool                   | Use                                                                   |
+| ---------------------- | --------------------------------------------------------------------- |
+| PHP 8.4+ CLI           | Tests and the build; needs the `simplexml`, `dom`, and `curl` modules |
+| bash, tar, xz, perl    | The build                                                             |
+| make, ssh, tar, md5sum | Deploying ([deployment.md](deployment.md))                            |
+| node                   | JavaScript tests (`make test-js`); lint skips its JS check without it |
 
 There's no test framework or Composer dependency.
 
@@ -63,7 +63,7 @@ bash build/build.sh    # or: make build
 with three exceptions handled by `build/stage.sh`: pages in `source/pages/`
 install at the plugin root (Unraid only finds pages one level deep), the
 JavaScript fragments in `source/javascript/threeu/` are joined into
-`javascript/threeu.js`, and `assets/icons/3u-icon-48.png` ships as `3u.png`, the
+`javascript/threeu.js`, and `assets/icons/icon-48.png` ships as `3u.png`, the
 Plugins-page icon and the page logo.
 
 The build lints, checks `source/` against the exact file list in
@@ -78,6 +78,19 @@ the package against the list, and stamps the version and SHA256 into
 
 Add a new payload file to `build/build.sh` in the same commit. A missing file
 fails the build; an unlisted one is dropped from the package.
+
+## Brand assets
+
+`assets/` holds the project artwork. Only the 48 px icon is packaged.
+
+| Path                        | What it is                                                        |
+| --------------------------- | ----------------------------------------------------------------- |
+| `assets/icons/icon.svg`     | The master mark; every raster is an export of it                  |
+| `assets/icons/icon-48.png`  | Staged as `3u.png`, the Plugins-page icon and the page logo       |
+| `assets/icons/icon-256.png` | The Community Applications icon referenced from `3u.xml`          |
+| `assets/banner/`            | The README header: `dark.png` and `light.png`, plus `@2x` exports |
+| `assets/badges/`            | The donation badges, dark and light, as SVG                       |
+| `assets/screenshots/`       | The Community Applications screenshots referenced from `3u.xml`   |
 
 ## JavaScript fragments
 
@@ -141,6 +154,11 @@ by hand with its build run ID.
 | ---------------- | ------------------------------------------------------------------------------ |
 | `ca_profile.xml` | The repository profile: `<CommunityApplications>` with a non-empty `<Profile>` |
 | `3u.xml`         | The plugin entry: `<Plugin>`, with the same `PluginURL` and author as `3u.plg` |
+
+`3u.xml` also carries the Community Applications screenshots: one
+`<Screenshot>` per image, each a raw URL. The files live in
+`assets/screenshots/`; CA shows them in the app popup and caches them until
+its feed refreshes.
 
 The submission scan reads every XML file in the repository, so test fixtures
 are `.txt`, and no XML file may carry placeholder text. `CaTemplateTest`
