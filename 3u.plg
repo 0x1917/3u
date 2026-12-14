@@ -1,7 +1,7 @@
 <?xml version="1.0" standalone="yes"?>
 <!DOCTYPE PLUGIN [
 <!ENTITY name "3u">
-<!ENTITY version "2026.12.12">
+<!ENTITY version "2026.12.14">
 <!ENTITY author "0x1917">
 <!ENTITY sha256 "0000000000000000000000000000000000000000000000000000000000000000">
 <!ENTITY launch "Settings/ThreeU">
@@ -19,6 +19,13 @@
         min="7.0.0">
 
   <CHANGES>
+###2026.12.14
+- Fix issue that prevented cron schedule from registering after first install
+- Add an "off" schedule preset for disabling the plugin
+- Add support for Docker Hub API tokens
+- Add description for Unraid plugin list
+- Modify warning text for concurrent updater tools
+- Improve settings page UI
 ###2026.12.12
 - Fix UI inconsistencies
 - Fix inconsistency in a plugin's changelog display
