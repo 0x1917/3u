@@ -45,6 +45,7 @@ echo "== lint =="
 # at source/<path>, except the .page shells, which live at source/pages/<name>.
 CORE=(
   usr/local/emhttp/plugins/3u/api.php
+  usr/local/emhttp/plugins/3u/README.md
   usr/local/emhttp/plugins/3u/default-settings.json
   usr/local/emhttp/plugins/3u/include/helpers.php
   usr/local/emhttp/plugins/3u/include/Config.php
