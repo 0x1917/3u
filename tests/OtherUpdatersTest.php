@@ -29,16 +29,17 @@ final class OtherUpdatersTest {
             "Unraid's checks while their cron files exist");
 
         touch($P['caPlugin']);
-        T::ok(!in_array('Community Applications Auto Update', self::names($P), true),
+        T::ok(!in_array('Auto Update Applications Plugin', self::names($P), true),
             'CA Auto Update installed but scheduling nothing is not named');
-        touch(dirname($P['caSettings']) . '/docker_update.cron');
-        T::ok(in_array('Community Applications Auto Update', self::names($P), true), 'with a schedule it is');
+        file_put_contents(dirname($P['caSettings']) . '/docker_update.cron',
+            "0 3 * * * /usr/local/emhttp/plugins/ca.update.applications/scripts/updateDocker.php\n");
+        T::ok(in_array('Auto Update Applications Plugin', self::names($P), true), 'with a schedule it is');
     }
 
     public static function testAppdataBackupFollowsItsOwnDefaultRule(): void {
         $P = self::box();
         $write = fn (array $c) => file_put_contents($P['appdataBackupConfig'], json_encode($c));
-        $has = fn () => in_array('Appdata Backup', self::names($P), true);
+        $has = fn () => in_array('Appdata Backup Plugin', self::names($P), true);
 
         $write(['containerSettings' => ['plex' => ['updateContainer' => '', 'skip' => 'no']]]);
         T::eq(false, $has(), 'an empty value takes the default, which is no');
@@ -61,7 +62,7 @@ final class OtherUpdatersTest {
     /** CA's own update check is on unless its setting says no; it runs on every Apps tab visit. */
     public static function testCommunityApplicationsUpdateCheck(): void {
         $P = self::box();
-        $has = fn () => in_array("Community Applications' update check", self::names($P), true);
+        $has = fn () => in_array('Community Applications', self::names($P), true);
         T::eq(false, $has(), 'CA not installed: nothing to say');
         touch($P['caAppsPlugin']);
         T::eq(true, $has(), 'installed with no setting saved: its default is on');
@@ -74,7 +75,7 @@ final class OtherUpdatersTest {
     /** Fix Common Problems counts only while its own container update check is on (its default). */
     public static function testFixCommonProblemsContainerCheck(): void {
         $P = self::box();
-        $has = fn () => in_array('Fix Common Problems', self::names($P), true);
+        $has = fn () => in_array('Fix Common Problems Plugin', self::names($P), true);
         T::eq(false, $has(), 'not installed: nothing to say');
         touch($P['fcpPlugin']);
         T::eq(true, $has(), 'installed with no setting saved: the check defaults to yes');

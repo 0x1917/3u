@@ -70,31 +70,34 @@ function threeu_paths(array $overrides = []): array {
 }
 
 /**
- * Whether Community Applications Auto Update will also update items 3U updates
- * automatically: warn, never fight it. CA updates a plugin when its Global
- * switch is on or the plugin is listed, and a container when "update all" is on
- * or the container is listed, each only while its own cron job is installed.
+ * Whether a cron file carries a live schedule: it exists and has at least one
+ * line that is neither blank nor a '#' comment. CA Auto Update removes the file
+ * for a disabled frequency, but an emptied or fully commented file counts as
+ * disabled too. PURE.
+ */
+function threeu_cron_active(string $file): bool {
+    if (!is_file($file)) return false;
+    $raw = @file_get_contents($file);
+    if (!is_string($raw)) return false;
+    foreach (preg_split('/\R/', $raw) as $line) {
+        $line = trim($line);
+        if ($line !== '' && $line[0] !== '#') return true;
+    }
+    return false;
+}
+
+/**
+ * Whether Community Applications Auto Update is scheduled to update items 3U
+ * updates automatically: warn, never fight it. AAU is "on" for a type while its
+ * own cron file carries a live schedule; it is disabled when both are disabled.
+ * 3U's auto-update for that type must also be on, or there is nothing to fight.
  */
 function threeu_ca_conflict(array $P, array $settings): bool {
     if (!is_file($P['caPlugin'])) return false;
     $au = $settings['autoUpdate'] ?? [];
     $dir = dirname($P['caSettings']);
-    if (!empty($au['plugins']) && is_file($dir . '/plugin_update.cron')) {
-        $ignored = (array)($settings['plugins']['ignored'] ?? []);
-        foreach (threeu_json_read($P['caSettings']) ?? [] as $key => $on) {
-            if ($on !== 'true') continue;
-            if ($key === 'Global' || (str_ends_with((string)$key, '.plg') && !in_array($key, $ignored, true))) return true;
-        }
-    }
-    if (!empty($au['containers']) && is_file($dir . '/docker_update.cron')) {
-        $ca = threeu_json_read($P['caDockerSettings']) ?? [];
-        if (($ca['global']['dockerUpdateAll'] ?? null) === 'yes') return true;
-        $ignored = (array)($settings['containers']['ignored'] ?? []);
-        foreach ((array)($ca['containers'] ?? []) as $name => $c) {
-            if (!empty($c['name']) && !in_array((string)$name, $ignored, true)) return true;
-        }
-    }
-    return false;
+    return (!empty($au['plugins']) && threeu_cron_active($dir . '/plugin_update.cron'))
+        || (!empty($au['containers']) && threeu_cron_active($dir . '/docker_update.cron'));
 }
 
 /**
@@ -115,13 +118,13 @@ function threeu_other_updaters(array $P): array {
     // CA's check defaults to on: only an explicit "no" turns it off
     if (is_file($P['caAppsPlugin'])) {
         $cfg = is_file($P['caAppsCfg']) ? (@parse_ini_file($P['caAppsCfg']) ?: []) : [];
-        if (($cfg['updateCheck'] ?? 'yes') !== 'no') $out[] = ['name' => "Community Applications' update check",
-            'action' => 'Apps > Settings > Allow CA to check for updates to applications: No (it checks every plugin and container each time the Apps tab opens)'];
+        if (($cfg['updateCheck'] ?? 'yes') !== 'no') $out[] = ['name' => "Community Applications",
+            'action' => 'Apps > Settings > Allow CA to check for updates to applications > No'];
     }
     $ca = dirname($P['caSettings']);
-    if (is_file($P['caPlugin']) && (is_file($ca . '/plugin_update.cron') || is_file($ca . '/docker_update.cron'))) {
-        $out[] = ['name' => 'Community Applications Auto Update',
-            'action' => 'Settings > Auto Update Applications: turn off plugin and container updates'];
+    if (is_file($P['caPlugin']) && (threeu_cron_active($ca . '/plugin_update.cron') || threeu_cron_active($ca . '/docker_update.cron'))) {
+        $out[] = ['name' => 'Auto Update Applications Plugin',
+            'action' => 'Settings > Auto Update Applications> Update check frequency > Disabled'];
     }
     $ab = threeu_json_read($P['appdataBackupConfig']);
     if (is_array($ab)) {
@@ -136,8 +139,8 @@ function threeu_other_updaters(array $P): array {
             // an empty per-container value means "use the default", as Appdata Backup reads it
             $own = (string)($c['updateContainer'] ?? '');
             if (($own === '' ? $default : $own) === 'yes') {
-                $out[] = ['name' => 'Appdata Backup',
-                    'action' => 'Settings > Appdata Backup: set "Update containers after backup" to No, in its defaults and for each container'];
+                $out[] = ['name' => 'Appdata Backup Plugin',
+                    'action' => 'Settings > Appdata Backup > Update containers after backup > No'];
                 break;
             }
         }
@@ -146,8 +149,8 @@ function threeu_other_updaters(array $P): array {
        updates?", default yes): its scan skips dockerUpToDate only on "false" */
     if (is_file($P['fcpPlugin'])) {
         $fcp = threeu_json_read($P['fcpSettings']) ?? [];
-        if (($fcp['dockerContainerCheck'] ?? 'true') !== 'false') $out[] = ['name' => 'Fix Common Problems',
-            'action' => 'Tools > Fix Common Problems > Check if Docker containers have updates?: No'];
+        if (($fcp['dockerContainerCheck'] ?? 'true') !== 'false') $out[] = ['name' => 'Fix Common Problems Plugin',
+            'action' => 'Settings > Fix Common Problems > Check if Docker containers have updates > No'];
     }
     return $out;
 }

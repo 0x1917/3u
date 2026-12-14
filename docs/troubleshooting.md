@@ -191,15 +191,15 @@ rebuild it sooner.
 
 While Unraid's own plugin or Docker update check, Community Applications'
 update check (run on every Apps tab visit), Fix Common Problems' "Check if
-Docker containers have updates?", CA Auto Update, or Appdata Backup's "Update
+Docker containers have updates?", Auto Update Applications Plugin, or Appdata Backup's "Update
 containers after backup" is on, the 3U page lists each one and how to turn it off. Each
 line goes away once that setting is off.
 
-## 3U and CA Auto Update both update the same items
+## 3U and Auto Update Applications Plugin both update the same items
 
-3U warns when Community Applications Auto Update is scheduled to update
-something 3U also updates automatically, so the item would be updated twice.
-Turn off one of them for those items, or ignore them in 3U.
+3U warns when Auto Update Applications Plugin is scheduled to update something
+3U also updates automatically, so the item would be updated twice. Turn off one
+of them for those items, or ignore them in 3U.
 
 ## A run stops partway
 

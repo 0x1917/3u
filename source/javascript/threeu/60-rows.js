@@ -505,27 +505,20 @@
         chk.innerHTML = labelBusy ? CHECK_LABEL_BUSY : CHECK_LABEL;
       }
     }
-    /* 3U and the CA auto-updater should not both update the same items */
-    var banner = document.getElementById('threeu-ca-banner');
-    if (banner) {
-      if (s && s.caConflict) { banner.style.display = ''; } else { banner.style.display = 'none'; }
-    }
     renderOthersBanner(s);
   }
 
   /* Every other tool that checks or updates what 3U handles, while it is on: each
-     line names the tool and how to turn it off. CA Auto Update has its own
-     banner when it overlaps 3U's automatic updates, so it is not listed twice. */
+     line names the tool and how to turn it off. */
   function othersBannerHtml(s) {
     var list = (s && s.otherUpdaters) || [], items = '', i;
     for (i = 0; i < list.length; i++) {
       if (!list[i] || !list[i].name) { continue; }
-      if (s.caConflict && list[i].name === 'Community Applications Auto Update') { continue; }
       items += '<li><b>' + esc(list[i].name) + '</b>: ' + esc(list[i].action || '') + '</li>';
     }
     if (items === '') { return ''; }
-    return '<b>Other tools also check or update the items 3U handles.</b> 3U replaces them; '
-      + 'running both repeats the work and the notifications. Turn each off:<ul class="thu-banner-list">'
+    return '<b>3U detected other update tools on your machine. It is recommended to use a single tool for '
+      + 'keeping your system up to date. To avoid any conflicts, disable the following:</b><ul class="thu-banner-list">'
       + items + '</ul>';
   }
 

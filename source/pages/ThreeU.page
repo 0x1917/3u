@@ -13,16 +13,6 @@ Tabs="true"
 <script src="<?php autov('/plugins/3u/javascript/threeu.js'); ?>" charset="utf-8"></script>
 
 <div class="threeu" id="threeu-landing">
-  <div class="threeu-banner" id="threeu-ca-banner" style="display:none">
-    <i class="fa fa-exclamation-triangle"></i>
-    <div class="thu-banner-text">
-      <b>Community Applications Auto Update also updates items that 3U updates automatically.</b><br>
-      Each tool will update them on its own schedule, pulling and restarting them twice. Pick one:
-      change <a href="/Settings/AutoUpdateApps">CA Auto Update</a>, or turn off automatic updates in
-      <a href="/ThreeUSettings">3U Settings</a>.
-    </div>
-  </div>
-
   <div class="threeu-banner" id="threeu-others-banner" style="display:none">
     <i class="fa fa-exclamation-triangle"></i>
     <div class="thu-banner-text"></div>

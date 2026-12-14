@@ -170,11 +170,12 @@ would silence every notice after the first until a reboot. Instead:
 The **Settings** test button sends a sample updates notice
 (`3U: Updates Available (test)`) every time.
 
-## Community Applications warning
+## Other active update tools warning
 
-3U shows a banner it won't let you dismiss when one of its auto-update
-switches is on and Community Applications Auto Update is installed and enabled.
-Both would update the same items. Turn one off; 3U never changes CA's settings.
+3U shows a banner it won't let you dismiss while another update tool is on,
+naming each tool and how to disable it. Auto Update Applications Plugin is one
+of them. Both would update the same items, so turn one off; 3U never changes
+another plugin's settings.
 
 ## Editing from a shell
 

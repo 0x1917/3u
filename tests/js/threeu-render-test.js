@@ -213,7 +213,6 @@ function boot(source, doc, clDoc) {
   landing._classes['thu-app-version'] = [version];
   landing._classes['thu-check-now'] = [chk];
   els['threeu-landing'] = landing;
-  els['threeu-ca-banner'] = stubEl();
   const documentStub = {
     readyState: 'complete',
     body: stubEl(),
@@ -1765,24 +1764,22 @@ const WARN_ROWS = [
 ];
 const warnPage = boot(undefined, filterDoc(WARN_ROWS));
 
-// The other-updaters banner: one line per tool with how to turn it off; CA Auto
-// Update is left to its own banner while it overlaps 3U
+// The other-updaters banner: one line per tool with how to turn it off. Every
+// tool, CA Auto Update included, is listed in the one banner.
 {
   const html = warnPage.api.othersBannerHtml;
   const others = [
     { name: "Unraid's Docker update check", action: 'Settings > Notification Settings > Docker update notification: Never check' },
-    { name: 'Community Applications Auto Update', action: 'Settings > Auto Update Applications: turn off plugin and container updates' }
+    { name: 'Auto Update Applications Plugin', action: 'Settings > Auto Update Applications> Update check frequency > Disabled' }
   ];
   eq('', html({ otherUpdaters: [] }), 'no other tool: no banner');
   eq('', html(null), 'no status yet: no banner');
-  const both = html({ otherUpdaters: others, caConflict: false });
-  eq(true, both.indexOf("Unraid&#39;s Docker update check") >= 0 || both.indexOf("Unraid's Docker update check") >= 0,
+  const banner = html({ otherUpdaters: others });
+  eq(true, banner.indexOf("Unraid&#39;s Docker update check") >= 0 || banner.indexOf("Unraid's Docker update check") >= 0,
     'the banner names Unraid\'s own Docker check');
-  eq(true, both.indexOf('Never check') >= 0, 'and says how to turn it off');
-  eq(true, both.indexOf('Community Applications Auto Update') >= 0, 'every tool is listed');
-  const ca = html({ otherUpdaters: others, caConflict: true });
-  eq(true, ca.indexOf('Community Applications Auto Update') < 0 && ca.indexOf('Docker update check') >= 0,
-    'CA Auto Update is not repeated while its own overlap banner shows');
+  eq(true, banner.indexOf('Never check') >= 0, 'and says how to turn it off');
+  eq(true, banner.indexOf('Auto Update Applications Plugin') >= 0,
+    'CA Auto Update is listed in the same banner, never as its own box');
 }
 const warnView = warnPage.bars.containers.view;
 eq('Updates (1) | Not offered (1) | Errors (1) | Ignored (1) | All (4)', optLabels(warnView),
