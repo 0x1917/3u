@@ -20,6 +20,16 @@ final class SettingsLayoutTest {
         return preg_match('/gap\s*:\s*([^;]+);/', $body, $m) ? trim($m[1]) : null;
     }
 
+    /** The shorthand's first value (the row gap), where both tracks are calc(). */
+    private static function rowGap(string $body): ?string {
+        $value = self::gapValue($body);
+        if ($value === null) {
+            return null;
+        }
+        $pos = strpos($value, ' calc(');
+        return $pos !== false ? substr($value, 0, $pos) : $value;
+    }
+
     /** The shorthand's second value (the column gap). A calc() carries spaces
      *  and nests parentheses (var()), so the value is read from the LAST
      *  calc( to the end, or as one run of non-space characters. */
@@ -41,8 +51,8 @@ final class SettingsLayoutTest {
         T::ok($grid !== null, 'the settings panel\'s key/value grid is present');
         T::eq('calc(4 * var(--tu-space))', self::columnGap((string)$grid),
             'the column gap — the space between a key and its value — is four spaces');
-        T::ok(!str_contains((string)self::gapValue((string)$grid), '1.75'),
-            'the row gap is tighter than it was, so consecutive settings do not blur together');
+        T::eq('calc(1.25 * var(--tu-space))', self::rowGap((string)$grid),
+            'the base row gap separates settings without subtext');
         /* the fix is spacing: the grid stays a two-column key/value layout */
         T::ok(str_contains((string)$grid, 'grid-template-columns:'),
             'the panel keeps its key/value column layout');
@@ -63,6 +73,44 @@ final class SettingsLayoutTest {
             'the key cell is 360px or wider, so its subtext flows instead of stacking into a block');
         T::ok(preg_match('/\sminmax\(\s*0\s*,\s*1fr\s*\)$/', $tracks) === 1,
             'the value cell takes the width the key cell leaves');
+    }
+
+    /** A key and its value share the first-line baseline, so a long hint under
+     *  the key (the Docker Hub Token row) still lines the input up with the key
+     *  rather than dropping the value below it. */
+    public static function testEveryKeyAndValueShareOneBaseline(): void {
+        $css = (string)file_get_contents(dirname(__DIR__) . '/source/sheets/threeu.css');
+        $grid = (string)self::rule($css, '.thu-grid');
+        T::ok(preg_match('/align-items:\s*baseline\s*;/', $grid) === 1,
+            'the settings grid aligns each key and its value on one baseline');
+        T::ok(!preg_match('/align-items:\s*(start|center|end)\s*;/', $grid),
+            'the row is not top-aligned, so the Docker Hub Token input sits on the key line');
+    }
+
+    /** Only a key with subtext gets the extra breathing room under its row. */
+    public static function testOnlyKeysWithSubtextGetTheExtraRowStep(): void {
+        $css = (string)file_get_contents(dirname(__DIR__) . '/source/sheets/threeu.css');
+        $label = (string)self::rule($css, '.thu-grid > label:has(.thu-hint)');
+        T::ok(preg_match('/margin-bottom:\s*calc\(1\.25 \* var\(--tu-space\)\)\s*;/', $label) === 1,
+            'a key with a hint adds one base step below its row');
+        $field = (string)self::rule($css, '.thu-grid > label:has(.thu-hint) + .thu-field');
+        T::ok(preg_match('/margin-bottom:\s*calc\(1\.25 \* var\(--tu-space\)\)\s*;/', $field) === 1,
+            'and its value cell carries the same step, so the row grows together');
+    }
+
+    /** The token keys start level with their input boxes, whatever the hint length. */
+    public static function testTheTokenKeysStartLevelWithTheirInputBoxes(): void {
+        $js = (string)file_get_contents(dirname(__DIR__) . '/source/javascript/threeu-settings.js');
+        T::ok(str_contains($js, '<div class="thu-grid thu-grid-tokens">'),
+            'the API Tokens grid opts into top alignment');
+
+        $css = (string)file_get_contents(dirname(__DIR__) . '/source/sheets/threeu.css');
+        $grid = (string)self::rule($css, '.thu-grid-tokens');
+        T::ok(preg_match('/align-items:\s*start\s*;/', $grid) === 1,
+            'every token row starts at the same top edge');
+        $label = (string)self::rule($css, '.thu-grid-tokens > label');
+        T::ok(preg_match('/padding-top:\s*0\s*;/', $label) === 1,
+            'the token key keeps no top padding above its first line');
     }
 
     /** One key cell then one value cell per setting — the order the gap joins. */

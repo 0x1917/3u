@@ -9,10 +9,7 @@
   <Icon>https://raw.githubusercontent.com/0x1917/3u/master/assets/icons/icon-256.png</Icon>
   <Overview>Keeps your Unraid plugins and Docker containers up to date. 3U checks for updates on a schedule and lists every plugin and container on one page, with the changelog, the installed version, the available version, and how long the update has been out.[br][br]Update a single item, a selection, or everything at once. Automatic updates are optional and come with a configurable minimum release age so new versions have time to settle first.[br][br]Updates run through Unraid's own plugin and container tools, the same ones the webGUI uses.</Overview>
   <Category>Tools:Utilities</Category>
-  <Screenshot>https://raw.githubusercontent.com/0x1917/3u/master/assets/screenshots/containers.png</Screenshot>
-  <Screenshot>https://raw.githubusercontent.com/0x1917/3u/master/assets/screenshots/changelog.png</Screenshot>
-  <Screenshot>https://raw.githubusercontent.com/0x1917/3u/master/assets/screenshots/settings.png</Screenshot>
-  <Screenshot>https://raw.githubusercontent.com/0x1917/3u/master/assets/screenshots/home.png</Screenshot>
+  <Screenshot>https://raw.githubusercontent.com/0x1917/3u/master/assets/screenshots/ca-thumbnail.png</Screenshot>
   <License>AGPL-3.0</License>
   <ExtraSearchTerms>3u updater updates updating changelog log release tool utility docker plugin semver calver github api</ExtraSearchTerms>
   <DonateLink>https://buymeacoffee.com/0x1917</DonateLink>

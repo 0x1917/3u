@@ -14,7 +14,7 @@
   <a href="https://github.com/0x1917/3u/blob/master/LICENSE"><img src="https://img.shields.io/github/license/0x1917/3u" alt="License"></a>
 </p>
 
-<p align="center"><a href="https://buymeacoffee.com/0x1917"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badges/bmac-dark.svg"><img src="assets/badges/bmac-light.svg" alt="Buy me a coffee" height="40"></picture></a> <a href="https://mempool.space/address/bc1phghtuhq5l9et7yd47u8lx8jpdxgshpu7kpctcjm0688mc86wj97sz8crw6"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badges/bitcoin-dark.svg"><img src="assets/badges/bitcoin-light.svg" alt="Donate Bitcoin" height="40"></picture></a></p>
+<p align="center"><a href="https://buymeacoffee.com/0x1917"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badges/bmac-dark.svg?v=2"><img src="assets/badges/bmac-light.svg?v=2" alt="Buy me a coffee" height="40"></picture></a> <a href="https://mempool.space/address/bc1phghtuhq5l9et7yd47u8lx8jpdxgshpu7kpctcjm0688mc86wj97sz8crw6"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badges/bitcoin-dark.svg?v=2"><img src="assets/badges/bitcoin-light.svg?v=2" alt="Donate Bitcoin" height="40"></picture></a></p>
 
 # Unraid Update Utility
 

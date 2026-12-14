@@ -1010,14 +1010,28 @@ pre.threeu-changelog a:hover,
 .thu-grid {
   display: grid;
   grid-template-columns: minmax(320px, 370px) minmax(0, 1fr);
+  /* the base step between settings; a key with a subtext adds one more step
+     below its row, so compact rows stay tighter */
   gap: calc(1.25 * var(--tu-space)) calc(4 * var(--tu-space));
-  align-items: start;
+  /* the key's first line and the value control share a baseline, even when a
+     long hint under the key makes its cell taller (Docker Hub Token) */
+  align-items: baseline;
 }
 
 /* key and hint left, control right */
 .thu-grid > label { font-weight: 600; padding-top: 6px; line-height: 1.35; }
 .thu-grid > label .thu-hint { font-weight: 400; margin-top: 3px; }
 .thu-grid > .thu-field { min-width: 0; }
+
+/* a key with subtext needs one extra base step under its row; a row without
+   subtext keeps the tighter base gap */
+.thu-grid > label:has(.thu-hint) { margin-bottom: calc(1.25 * var(--tu-space)); }
+.thu-grid > label:has(.thu-hint) + .thu-field { margin-bottom: calc(1.25 * var(--tu-space)); }
+
+/* The API-token rows carry long hints under the key, so their keys start at
+   the top edge of the input box instead of sharing its text baseline. */
+.thu-grid-tokens { align-items: start; }
+.thu-grid-tokens > label { padding-top: 0; }
 
 
 .thu-check {
@@ -1141,7 +1155,7 @@ pre.threeu-changelog a:hover,
 .threeu-settings .thu-hint a:hover { text-decoration: underline; }
 
 
-/* the centred save bar closes the page, the note stacked under the button; the coffee row sits above it */
+/* the centred save bar closes the page, the note stacked under the button */
 .threeu-savebar {
   flex-direction: column;
   align-items: center;
@@ -1160,19 +1174,39 @@ pre.threeu-changelog a:hover,
 .thu-btn.thu-bitcoin { border-color: rgba(247, 147, 26, 0.55); color: #f7931a; }
 .thu-btn.thu-bitcoin:hover { background-color: rgba(247, 147, 26, 0.14) !important; border-color: #f7931a; }
 
-/* the donation row: in the flow, centred (the landing page); never over the
-   pane above or in the webGUI's nav-button corner */
+/* The landing donation pair: two icon-only links pinned to the bottom center
+   of the viewport, clear of the webGUI footer. It stays faint until hovered or
+   focused, and z-index 900 keeps it under the webGUI's task tray (1000),
+   floating scroll buttons (999), and 3U's floating action bars (2600), which
+   share the bottom edge. */
 .threeu-donate {
+  position: fixed;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
   display: flex;
-  justify-content: center;
-  gap: var(--tu-space);
-  margin: calc(2 * var(--tu-space)) 0;
+  gap: 6px;
+  margin: 0;
+  z-index: 900;
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
 }
 
-.threeu-donate--left { justify-content: flex-start; }
+.threeu-donate:hover,
+.threeu-donate:focus-within { opacity: 1; }
 
-/* the header pair on the settings page: no row margins, the header owns the spacing */
-.threeu-donate--inline { margin: 0; }
+/* still smaller than the page buttons: a 32px square around the glyph */
+.threeu-donate .thu-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  gap: 0;
+  border-radius: 8px;
+  font-size: 15px;
+  background: transparent;
+}
+
+.threeu-donate .thu-btn i.fa { font-size: 15px; line-height: 1; }
 
 .thu-ok { color: var(--tu-green); }
 .thu-warn { color: var(--tu-amber); }

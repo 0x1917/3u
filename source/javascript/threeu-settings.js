@@ -418,7 +418,7 @@
       '</fieldset>';
 
     /* API Tokens (both are optional, both write-only). */
-    html += '<fieldset><legend>API Tokens</legend><div class="thu-grid">' +
+    html += '<fieldset><legend>API Tokens</legend><div class="thu-grid thu-grid-tokens">' +
       rowHtml('Docker Hub Username', '',
         /* the username is visible (not write-only); only the token is masked */
         '<input type="text" autocomplete="off" class="thu-token" data-path="dockerhub.username"' +
