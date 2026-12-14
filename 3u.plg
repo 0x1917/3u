@@ -63,6 +63,17 @@
     fi
     "&plugdir;/scripts/3u" cron
     /usr/local/sbin/update_cron
+    # update_cron reads the cron files of the plugins listed in /var/log/plugins,
+    # and the plugin manager lists 3u.plg only after this script ends: on a fresh
+    # install and at boot it leaves 3U's line out, so add the line itself (only
+    # when the table could be read: writing it back otherwise would drop the rest)
+    if [ -s /boot/config/plugins/3u/3u.cron ]; then
+      if live=$(crontab -c /etc/cron.d -l 2>/dev/null); then
+        if ! printf '%s\n' "$live" | grep -qxFf /boot/config/plugins/3u/3u.cron; then
+          printf '%s\n' "$live" | cat - /boot/config/plugins/3u/3u.cron | crontab -c /etc/cron.d -
+        fi
+      fi
+    fi
     logger -t 3u "installed &version;"
     echo ""
     echo "3U &version; is installed. Open it from Settings > User Utilities > 3U."
