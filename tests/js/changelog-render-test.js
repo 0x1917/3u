@@ -64,6 +64,7 @@ function extractVars(source, names) {
 const FORM_VARS = ['ENTITIES', 'HEADING_ORNAMENT', 'EMOJI', 'EMOJI_TOKEN', 'MD_HEAD', 'MD_BULLET',
   'MD_NUMBER', 'MD_FENCE', 'MD_RULE', 'MD_QUOTE', 'MD_SETEXT', 'MD_ITEM', 'MD_TABLE_SEP', 'MD_IMG_SIZE',
   'MD_AUTOLINK', 'MD_MEDIA', 'MD_ALERT', 'MD_ALERT_MARK', 'MD_PARK', 'MD_DEF', 'MD_REF', 'MU_TAG', 'DIGEST_TOKEN',
+  'MD_CENTER_DIV', 'MD_CLOSE_DIV',
   'MD_MAX_DEPTH'];
 const FORM_FNS = ['esc', 'decodeEntities', 'stripComments', 'headingText', 'emojify', 'linkify', 'autolinkHref',
   'mdInline', 'mdMedia', 'mdInlineText', 'mdInlineRaw', 'mdRawImg', 'mdTableStart', 'mdCells', 'mdAlign', 'mdListParse',
@@ -536,9 +537,34 @@ ok(h.indexOf('onerror') < 0 && h.indexOf('alert(1)') < 0,
   'an event handler on a raw <img> is dropped, never emitted');
 ok(h.indexOf('src="https://x/y.png"') >= 0, 'while its http(s) src still renders as an image');
 
-h = renderChangelogText('###1.0.0\n<div>hi</div>\n');
-ok(h.indexOf('&lt;div&gt;hi&lt;/div&gt;') >= 0 && h.indexOf('<div>hi</div>') < 0,
+h = renderChangelogText('###1.0.0\n<span>hi</span>\n');
+ok(h.indexOf('&lt;span&gt;hi&lt;/span&gt;') >= 0 && h.indexOf('<span>') < 0,
   'a non-img raw tag still prints as text');
+
+/* a div is a block boundary, never text: release notes wrap a promo block
+   in <div align="center">, which GitHub centres, and every div tag used to
+   print raw around its markdown */
+h = renderChangelogText('###1.0.0\n<div>hi</div>\n');
+ok(h.indexOf('&lt;div') < 0 && h.indexOf('<div>hi</div>') < 0 && h.indexOf('<p>hi</p>') >= 0,
+  'an attribute-free div is a block boundary, its text kept, got ' + h);
+
+const CENTERED_BODY = '## Highlights\n\n<div align="center">\n\n'
+  + '<h1>Example App is here!</h1>\n\n'
+  + '<p><strong>Now available.</strong></p>\n\n'
+  + '<img width="280" alt="Get it" src="https://example.com/badge.png" />\n\n'
+  + '</div>\n\n<hr>\n';
+h = renderChangelogText(CENTERED_BODY);
+ok(h.indexOf('&lt;div') < 0 && h.indexOf('&lt;/div') < 0,
+  'a centred div never prints as escaped text, got ' + h);
+ok(h.indexOf('<div class="thu-md-center">') >= 0, 'a centred div renders as a centred block');
+ok(/<div class="thu-md-center">[\s\S]*<div class="thu-md-h thu-md-h1">Example App is here!<\/div>/.test(h),
+  'its heading renders inside the centred block, got ' + h);
+ok(/<div class="thu-md-center">[\s\S]*<strong>Now available\.<\/strong>/.test(h),
+  'its markdown body renders inside the centred block, got ' + h);
+ok(/<div class="thu-md-center">[\s\S]*alt="Get it"[\s\S]*<\/div><hr>/.test(h),
+  'the block closes before the rule that follows it, got ' + h);
+ok(/\.threeu-changelog \.thu-md-center\s*\{[^}]*text-align:\s*center/.test(CSS),
+  'the centred block is centred by the shipped stylesheet');
 
 /* Raw HTML blocks
    A release body is markdown PLUS whatever HTML its author pasted, and every

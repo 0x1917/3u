@@ -228,6 +228,11 @@
 
   var MD_SETEXT = /^\s*(=+|-+)\s*$/;
 
+  /* a centred div, as GitHub keeps it: the open tag of an escaped
+     <div align="center">, rewritten by mdBlock as a centred block */
+  var MD_CENTER_DIV = /^\s*&lt;div\b[^\n]*?\balign\s*=\s*(?:&quot;|&#39;)?center(?:&quot;|&#39;)?(?:\s[^\n]*?)?&gt;\s*$/i;
+  var MD_CLOSE_DIV = /^\s*&lt;\/div&gt;\s*$/i;
+
   /* a pipe row over GitHub's delimiter row (one hyphen is enough): a real
      <table>, the alignment as a cell class */
   var MD_TABLE_SEP = /^\s*\|?\s*:?-{1,}:?\s*(?:\|\s*:?-{1,}:?\s*)*\|?\s*$/;
@@ -314,6 +319,16 @@
     s = s.replace(/&lt;a\s[^\n]*?href=(?:&quot;|&#39;)(https?:[^\n]*?)(?:&quot;|&#39;)[^\n]*?&gt;([\s\S]*?)&lt;\/a&gt;/gi,
       '[$2]($1)');
     s = s.replace(/&lt;\/?(?:p|center|section|article|figure|figcaption)\b[^\n]*?&gt;/gi, '\n\n');
+    /* a div is a block boundary; one that asks for centring keeps its tags so
+       mdBlock can rebuild the block (as it does for <details>), and a closing
+       tag is kept for the same pass to pair or drop */
+    s = s.replace(/&lt;(\/?)div\b([^\n]*?)&gt;/gi, function (m, close, attrs) {
+      if (close === '/') { return '\n\n' + m + '\n\n'; }
+      if (/\balign\s*=\s*(?:&quot;|&#39;)?center(?:&quot;|&#39;)?(?:\s|$)/i.test(attrs)) {
+        return '\n\n' + m + '\n\n';
+      }
+      return '\n\n';
+    });
     s = s.replace(/&lt;br\s*\/?&gt;/gi, '\n');
     s = s.replace(/&lt;hr\b[^\n]*?&gt;/gi, '\n\n---\n\n');
     s = s.replace(/&lt;h([1-6])(?:\s[^\n]*?)?&gt;/gi, function (m, n) {
@@ -464,6 +479,23 @@
         }
         continue;
       }
+      /* a centred div keeps its alignment: GitHub renders <div align="center">
+         as a centred block, so the body is rendered as markdown inside one */
+      if (MD_CENTER_DIV.test(line)) {
+        var centered = [], k2 = i + 1, nested = 0;
+        for (; k2 < lines.length; k2++) {
+          if (MD_CENTER_DIV.test(lines[k2])) { nested++; }
+          else if (MD_CLOSE_DIV.test(lines[k2])) {
+            if (nested === 0) { break; }
+            nested--;
+          }
+          centered.push(lines[k2]);
+        }
+        out += '<div class="thu-md-center">' + mdBlock(centered.join('\n'), d + 1) + '</div>';
+        i = k2 + 1;
+        continue;
+      }
+      if (MD_CLOSE_DIV.test(line)) { i++; continue; }
       /* <details> keeps its disclosure: the body as markdown, the summary as its line, `open` carried */
       if (/^\s*&lt;details\b/i.test(line)) {
         var body = [], sum = null, k = i + 1, sm;
@@ -496,6 +528,7 @@
         if (/^\s*$/.test(lines[j]) || MD_HEAD.test(lines[j]) || MD_FENCE.test(lines[j])
             || MD_RULE.test(lines[j]) || MD_BULLET.test(lines[j]) || MD_NUMBER.test(lines[j])
             || MD_QUOTE.test(lines[j]) || MD_SETEXT.test(lines[j + 1] || '')
+            || MD_CENTER_DIV.test(lines[j]) || MD_CLOSE_DIV.test(lines[j])
             || mdTableStart(lines, j)) { break; }
         items.push(mdInline(lines[j]));
       }

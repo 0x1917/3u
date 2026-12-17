@@ -766,6 +766,8 @@ pre#threeuModalConsole {
 
 /* the dialog centres its text; the rendered changelog is left-aligned */
 .threeu-changelog { text-align: left; }
+/* a release body's <div align="center">, rebuilt as a centred block */
+.threeu-changelog .thu-md-center { text-align: center; }
 /* `.sweet-alert p` is weight 300, so `bolder` gave 400 and bold looked plain:
    state the weight on the element */
 .threeu-changelog strong,
