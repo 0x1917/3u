@@ -20,6 +20,7 @@ require_once __DIR__ . '/include/Registry.php';
 require_once __DIR__ . '/include/ImageVersions.php';
 require_once __DIR__ . '/include/Check.php';
 require_once __DIR__ . '/include/Notify.php';
+require_once __DIR__ . '/include/GithubToken.php';
 require_once __DIR__ . '/include/Updater.php';
 require_once __DIR__ . '/include/Cron.php';
 
@@ -42,7 +43,7 @@ if (is_file($secure)) {
     threeu_api_fail('forbidden', 'webGui security guard unavailable');
 }
 
-/** Test seam, CLI harness only: THREEU_FETCH_FIXTURE maps URL substrings to responses; others 404. */
+/** Test seam, CLI harness only: THREEU_FETCH_FIXTURE maps URL substrings to responses (false: no answer); others 404. */
 function threeu_api_fetch_fixture(): ?callable {
     if (!getenv('THREEU_API_TEST')) return null;
     $path = getenv('THREEU_FETCH_FIXTURE');
@@ -51,12 +52,20 @@ function threeu_api_fetch_fixture(): ?callable {
     if (!is_array($map)) return null;
     return function (string $url) use ($map) {
         foreach ($map as $needle => $resp) {
-            if ((string)$needle !== '' && str_contains($url, (string)$needle) && is_array($resp)) {
+            if ((string)$needle !== '' && str_contains($url, (string)$needle) && (is_array($resp) || $resp === false)) {
                 return $resp;
             }
         }
         return ['body' => '{"message":"Not Found"}', 'code' => 404];
     };
+}
+
+/** The token status for the page, or null when no token is saved. */
+function threeu_api_token_view(array $P, array $settings): ?array {
+    $token = (string)($settings['github']['token'] ?? '');
+    if ($token === '') return null;
+    // a status written for another token (a check or read still using the old one) is not this token's
+    return GithubToken::view((new GithubToken($P))->loadFor($token), time(), GithubToken::remindPercent($settings));
 }
 
 $raw = (string)file_get_contents('php://input');
@@ -187,6 +196,11 @@ case 'get-status':
         'caConflict' => threeu_ca_conflict($P, $settings),
         // every other tool that checks or updates what 3U handles, and how to turn it off
         'otherUpdaters' => threeu_other_updaters($P),
+        // the saved GitHub token needs action: rejected, expired, or inside the reminder window
+        'tokenAlert' => (function () use ($P, $settings) {
+            $v = threeu_api_token_view($P, $settings);
+            return $v !== null && $v['alert'] !== null ? ['state' => $v['state'], 'line' => $v['alert']] : null;
+        })(),
         'settingsDigest' => substr(md5(json_encode($settings)), 0, 6),
         'lastError' => $state['lastError'] ?? null,
         // the last finished update run: a dropped DONE line is recognised against it
@@ -215,6 +229,8 @@ case 'get-settings':
     echo json_encode(['ok' => true, 'data' => [
         'settings' => $shown,
         'tokenSet' => (string)($settings['github']['token'] ?? '') !== '',
+        // what GitHub last said about it: works, expiry, scopes (never the token)
+        'tokenStatus' => threeu_api_token_view($P, $settings),
         'dockerhubTokenSet' => (string)($settings['dockerhub']['token'] ?? '') !== '',
         'defaults' => $config->defaults(),
         'cronActive' => Cron::lineFor($settings),
@@ -260,8 +276,27 @@ case 'save-settings':
             $active = $line;
         }
     }
+    /* a new GitHub token is tried at once, so the answer says whether it works, when
+       it expires and which scopes it carries. The settings are already saved: an
+       unreachable GitHub only says so, and the next check asks again. */
+    $tokenAfter = (string)($after['github']['token'] ?? '');
+    // the CLI harness never reaches GitHub: without a fixture the probe gets no answer
+    $gt = new GithubToken($P, threeu_api_fetch_fixture()
+        ?? (getenv('THREEU_API_TEST') ? fn () => false : null));
+    $tokenChecked = false;
+    if ($tokenAfter === '') {
+        $gt->clear();
+    } elseif ($tokenAfter !== (string)($settings['github']['token'] ?? '')) {
+        $now = time();
+        $gt->record($tokenAfter, GithubToken::fromProbe($gt->probe($tokenAfter), $now), $now);
+        // a rejection shown on this page needs no notice as well
+        $gt->markRejectionShown($tokenAfter);
+        $tokenChecked = true;
+    }
     echo json_encode(['ok' => true, 'data' => ['cronActive' => $active,
-        'tokenSet' => (string)($after['github']['token'] ?? '') !== '',
+        'tokenChecked' => $tokenChecked,
+        'tokenStatus' => threeu_api_token_view($P, $after),
+        'tokenSet' => $tokenAfter !== '',
         'dockerhubTokenSet' => (string)($after['dockerhub']['token'] ?? '') !== '']]);
     break;
 
@@ -282,6 +317,10 @@ case 'get-changelog': {
         $row = $state['containers'][$id] ?? null;
         if ($row === null) threeu_api_fail('not_found', "unknown container $id");
         $doc = $changelog->forContainer($row);
+    }
+    // GitHub refused the token on this read: keep the verdict for the Settings page
+    if ($changelog->tokenRejected()) {
+        (new GithubToken($P))->recordRejected((string)($settings['github']['token'] ?? ''), time());
     }
     // no notes: say why when 3U knows ('ratelimited', with tokenSet; 'forbidden')
     $payload = $doc ?? [

@@ -1781,6 +1781,15 @@ const warnPage = boot(undefined, filterDoc(WARN_ROWS));
   eq(true, banner.indexOf('Auto Update Applications Plugin') >= 0,
     'CA Auto Update is listed in the same banner, never as its own box');
 }
+// The token banner: shown when the saved GitHub token needs action, escaped
+{
+  const html = warnPage.api.tokenBannerHtml;
+  eq('', html({ tokenAlert: null }), 'no alert: no banner');
+  eq('', html(null), 'no status yet: no banner');
+  const b = html({ tokenAlert: { state: 'error', line: 'GitHub rejected the saved GitHub token (HTTP 401) <x>.' } });
+  eq(true, b.indexOf('HTTP 401') >= 0 && b.indexOf('&lt;x&gt;') >= 0, 'the line is shown, escaped');
+  eq(true, b.indexOf('href="/ThreeUSettings"') >= 0, 'and links to where to change it');
+}
 const warnView = warnPage.bars.containers.view;
 eq('Updates (1) | Not offered (1) | Errors (1) | Ignored (1) | All (4)', optLabels(warnView),
   'the picker offers no Warnings group');

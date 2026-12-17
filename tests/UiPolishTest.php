@@ -381,8 +381,8 @@ final class UiPolishTest {
         T::ok(preg_match('/width:\s*4\.5ch/', $box) === 1,
             'and its width fits three digits, the entry\'s expected maximum');
         $js = self::source('javascript/threeu-settings.js');
-        T::eq(2, substr_count($js, 'class="thu-narrow"'),
-            'exactly the two release-age fields use it');
+        T::eq(3, substr_count($js, 'class="thu-narrow"'),
+            'exactly the two release-age fields and the GitHub token reminder use it');
     }
 
     /** The Schedule row's controls share ONE width: the Frequency dropdown and
@@ -471,9 +471,9 @@ final class UiPolishTest {
         T::ok(preg_match('/padding-top:\s*2px/', $rule) === 1,
             '2px centres the cron-scale box on the key text line and the checkbox rows beside it');
         $js = self::source('javascript/threeu-settings.js');
-        T::eq(2, substr_count($js, 'class="thu-days"'),
-            'both release-age rows use it, and nothing else does');
-        T::eq(2, substr_count($js, 'class="thu-days-unit"'),
+        T::eq(3, substr_count($js, 'class="thu-days"'),
+            'both release-age rows and the GitHub token reminder use it, and nothing else does');
+        T::eq(3, substr_count($js, 'class="thu-days-unit"'),
             'each row carries its own unit beside the box');
     }
 

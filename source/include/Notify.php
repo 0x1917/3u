@@ -251,6 +251,29 @@ final class Notify {
         return $this->send('3U: Installed', $desc, $detail, 'normal', false);
     }
 
+    /**
+     * GitHub refused the saved token (HTTP 401). 3U goes on without it, so release
+     * notes fall back to the anonymous limit until a new token is saved. The caller
+     * sends this once per token (GithubToken::notifyDue). Never names the token.
+     */
+    public function tokenRejected(): int {
+        if (empty($this->settings['notify']['enabled'] ?? true)) return -1;
+        return $this->send('3U: GitHub token rejected',
+            'GitHub rejected the saved GitHub token (HTTP 401): it is mistyped, has expired or was revoked.',
+            "3U reads release notes without it, at GitHub's anonymous limit of 60 requests an hour.\n"
+            . 'Save a new token in ' . GithubToken::WHERE . '.', 'warning', false);
+    }
+
+    /** The saved GitHub token expires soon; sent once per token and expiry date (GithubToken::notifyDue). */
+    public function tokenExpiring(string $date, int $daysLeft): int {
+        if (empty($this->settings['notify']['enabled'] ?? true)) return -1;
+        $when = $daysLeft === 0 ? 'today' : 'in ' . $daysLeft . ' day' . ($daysLeft === 1 ? '' : 's');
+        return $this->send('3U: GitHub token expires ' . $when,
+            "The saved GitHub token expires on {$date} ({$when}).",
+            "After that, release notes are read at GitHub's anonymous limit of 60 requests an hour.\n"
+            . 'Create a new token and save it in ' . GithubToken::WHERE . '.', 'warning', false);
+    }
+
     /** A clean run ends the failure: the next one, even the same, is news. */
     public function failureCleared(): void {
         if ($this->sigState === null) {

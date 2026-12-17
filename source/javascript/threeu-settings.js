@@ -22,6 +22,13 @@
 
   /* a stored token shows a fixed mask, never anything that implies its length */
   var TOKEN_MASK = '********';
+  /* GitHub's new fine-grained token page with the name, the description and the
+     longest expiry it offers (366 days) filled in; repository access and
+     permissions stay at their defaults, which is all 3U needs */
+  var GH_NEW_TOKEN = 'https://github.com/settings/personal-access-tokens/new' +
+    '?name=3U+release+notes&description=Reads+public+release+notes+for+3U+on+Unraid&expires_in=366';
+  var GH_PAT_DOC = 'https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens';
+  var GH_SCOPES_DOC = 'https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps';
 
   var DOW_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June',
@@ -193,6 +200,7 @@
   var LOADED = null;      /* the last settings object the backend served */
   var TOKEN_SET = false;  /* a token is stored; its value never reaches the page */
   var DOCKERHUB_TOKEN_SET = false; /* the Docker Hub token is stored; likewise write-only */
+  var TOKEN_STATUS = null; /* what GitHub last said about the saved token (api GithubToken::view) */
   var CRON_ACTIVE = null; /* the cron line active on this server */
   var DIRTY_SHOWN = false;/* the "unsaved changes" note is on screen */
   var SAVE_FLOAT = false; /* the save button floats at the viewport foot */
@@ -355,6 +363,28 @@
       '</label><div class="thu-field">' + control + '</div>';
   }
 
+  /* What GitHub said about the saved token, under its field: works or not, the
+     expiry, and each classic scope 3U does not need. Text from the backend is
+     escaped; the state picks the colour. */
+  function tokenStatusHtml(v) {
+    if (!v || !v.line) { return ''; }
+    var icon = { ok: 'fa-check-circle', warn: 'fa-exclamation-triangle', error: 'fa-times-circle' }[v.state] || 'fa-question-circle';
+    var cls = { ok: 'thu-ok', warn: 'thu-warn', error: 'thu-err' }[v.state] || '';
+    var html = '<div class="thu-token-status" data-tu-tokenstatus="' + esc(v.state) + '">' +
+      '<span class="' + cls + '"><i class="fa ' + icon + '"></i> ' + esc(v.line) + '</span>';
+    if (v.advice) { html += '<span class="thu-token-note">' + esc(v.advice) + '</span>'; }
+    if (v.remind) {
+      html += '<span class="thu-token-note">It ends in ' + esc(v.daysLeft) + ' day(s): create a new token and save it here.</span>';
+    }
+    if (v.scopeWarnings && v.scopeWarnings.length) {
+      html += '<span class="thu-warn thu-token-scopes">This token has scopes 3U does not need (<a href="' + GH_SCOPES_DOC +
+        '" target="_blank" rel="noopener noreferrer">GitHub\'s scope list</a>):</span><ul class="thu-token-scopes">';
+      for (var i = 0; i < v.scopeWarnings.length; i++) { html += '<li>' + esc(v.scopeWarnings[i]) + '</li>'; }
+      html += '</ul><span class="thu-token-note">' + esc(v.scopeFix || '') + '</span>';
+    }
+    return html + '</div>';
+  }
+
   function buildForm() {
     var root = document.getElementById('threeu-settings');
     if (!root) { return; }
@@ -433,13 +463,26 @@
         errSpan('dockerhub.token')) +
       rowHtml('GitHub Token',
         'GitHub limits unauthenticated clients to <a href="' + GH_RATE_DOC + '" target="_blank" rel="noopener noreferrer">60 requests per hour</a>.' +
-        ' To generate a token, go to GitHub > Settings > Developer Settings > Personal access tokens > Fine-grained tokens > Generate new token (default settings).',
+        ' To generate a token, go to GitHub > Settings > Developer Settings > Personal access tokens > Fine-grained tokens > Generate new token (default settings),' +
+        ' or open <a href="' + GH_NEW_TOKEN + '" target="_blank" rel="noopener noreferrer">a new token with the name and a 366-day expiry filled in</a>.' +
+        ' It needs no permissions: release notes are public, and <a href="' + GH_PAT_DOC + '" target="_blank" rel="noopener noreferrer">every token can read public repositories</a>.' +
+        ' With a classic token, tick no scopes: public_repo is not needed and grants write access to your public repositories.' +
+        ' A token expires after 30 days unless you pick another length; after that 3U reads release notes without it, at 60 an hour, until you save a new one.',
         /* write-only: the field starts empty and empty keeps the stored token; a
            stored token shows the mask */
         '<input type="password" autocomplete="off" class="thu-token" data-path="github.token" value=""' +
         ' placeholder="' + (TOKEN_SET ? TOKEN_MASK : 'optional: raises the API rate limit') + '">' +
         (TOKEN_SET ? ' <label class="thu-cleartoken"><input type="checkbox" data-tu-cleartoken>Remove the saved token</label>' : '') +
-        errSpan('github.token')) +
+        errSpan('github.token') +
+        /* GitHub's answer about the saved token; a save that changes only the
+           answer redraws this slot, not the form */
+        (TOKEN_SET ? '<div data-tu-tokenstatus-slot>' + tokenStatusHtml(TOKEN_STATUS) + '</div>' : '')) +
+      row('GitHub token reminder',
+        'Remind me when this much of the token\'s time is left. A share of its lifetime, because a fixed number of days is too late for a year-long token and too early for a week-long one:' +
+        ' 10% is about 37 days before a 366-day token ends and 3 days before a 30-day one, never less than 1 day.' +
+        ' The reminder is one Unraid notification when notifications are on, and a banner on the 3U page either way.',
+        '<span class="thu-days"><input type="number" class="thu-narrow" min="1" max="50" step="1" data-path="github.remindPercent" value="' + esc(get(s, 'github.remindPercent') || 10) + '">' +
+        '<span class="thu-days-unit">% of its lifetime left</span>' + errSpan('github.remindPercent') + '</span>') +
       '</div></fieldset>';
 
     /* Actions: Save at the page foot like the
@@ -511,6 +554,8 @@
       var md = get(s, agePaths[a]);
       if (md === null || isNaN(md) || md < 0 || md > 365) { errs[agePaths[a]] = 'must be 0-365'; }
     }
+    var rp = get(s, 'github.remindPercent');
+    if (rp === null || isNaN(rp) || rp < 1 || rp > 50) { errs['github.remindPercent'] = 'must be 1-50'; }
     if (s.version !== 1) { errs['version'] = 'unsupported settings version'; }
     return errs;
   }
@@ -702,23 +747,28 @@
           : (!clear && (TOKEN_SET || get(s, 'github.token') !== ''));
         DOCKERHUB_TOKEN_SET = (data && typeof data.dockerhubTokenSet === 'boolean') ? data.dockerhubTokenSet
           : (!clearDh && (DOCKERHUB_TOKEN_SET || get(s, 'dockerhub.token') !== ''));
+        var statusChanged = JSON.stringify(TOKEN_STATUS) !== JSON.stringify((data && data.tokenStatus) || null);
+        TOKEN_STATUS = (data && data.tokenStatus) || null;
         /* the typed token went to the server, not into page state */
         LOADED = $.extend(true, {}, s);
         setPath(LOADED, 'github.token', '');
         setPath(LOADED, 'dockerhub.token', '');
         CRON_ACTIVE = (data && data.cronActive) ? data.cronActive : effectiveCron(s);
-        /* a token that came or went rebuilds the form; otherwise only the field empties */
+        /* a token that came or went rebuilds the form; otherwise only the field
+           empties, and a new answer about the token redraws its slot alone, so an
+           edit made while the save was in flight stays on the page */
         if (wasSet !== TOKEN_SET || wasDhSet !== DOCKERHUB_TOKEN_SET) { buildForm(); root = document.getElementById('threeu-settings'); }
         else {
           $('[data-path="github.token"]', root).val('');
           $('[data-path="dockerhub.token"]', root).val('');
+          if (statusChanged) { $('[data-tu-tokenstatus-slot]', root).html(tokenStatusHtml(TOKEN_STATUS)); }
         }
         DIRTY_SHOWN = false;
         setPageDirty(false);
         syncSaveFloat();
         /* redraw the boxes from what the server took */
         syncCronSection(root);
-        saveMsg('<i class="fa fa-check thu-ok"></i> saved', 'thu-ok');
+        saveMsg(savedHtml(data), 'thu-ok');
         if (window.ThreeU && typeof window.ThreeU.refresh === 'function') { window.ThreeU.refresh(); }
       })
       .fail(function (err) {
@@ -726,6 +776,21 @@
         saveMsg('<i class="fa fa-exclamation-circle"></i> ' + esc((err && err.message) || 'save rejected'), 'thu-warn');
       });
     }
+  }
+
+  /* "saved", and when a new GitHub token was tried, GitHub's answer: works with
+     its expiry, or rejected, or not reachable (the settings are saved either way) */
+  function savedHtml(data) {
+    var html = '<i class="fa fa-check thu-ok"></i> saved';
+    var v = data && data.tokenChecked ? data.tokenStatus : null;
+    if (v && v.line) {
+      var cls = { ok: 'thu-ok', warn: 'thu-warn', error: 'thu-err' }[v.state] || '';
+      html += '. <span class="' + cls + '">' + esc(v.line) + '</span>';
+      if (v.scopeWarnings && v.scopeWarnings.length) {
+        html += ' <span class="thu-warn">Scopes 3U does not need: ' + esc(v.scopeWarnings.length) + ' (listed under the field).</span>';
+      }
+    }
+    return html;
   }
 
   /* exit 0 means the notification was created; anything else (127: no notify
@@ -801,6 +866,7 @@
       LOADED = (data && data.settings) || {};
       TOKEN_SET = !!(data && data.tokenSet);
       DOCKERHUB_TOKEN_SET = !!(data && data.dockerhubTokenSet);
+      TOKEN_STATUS = (data && data.tokenStatus) || null;
       CRON_ACTIVE = (data && data.cronActive) ? data.cronActive : null;
       DIRTY_SHOWN = false;
       if (data && data.defaults) { }
@@ -826,6 +892,8 @@
     canonical: canonical,
     isDirty: isDirty,
     testNotificationFeedback: testNotificationFeedback,
+    tokenStatusHtml: tokenStatusHtml,
+    savedHtml: savedHtml,
     _init: init
   };
 
