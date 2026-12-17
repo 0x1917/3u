@@ -20,6 +20,7 @@
 
   <CHANGES>
 ###2026.12.14
+- Fix changelog modal showing raw HTML block tags in release notes
 - Fix issue that prevented cron schedule from registering after first install
 - Add an "off" schedule preset for disabling the plugin
 - Add support for Docker Hub API tokens
