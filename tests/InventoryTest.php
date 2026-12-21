@@ -497,4 +497,43 @@ final class InventoryTest {
             'an icon- name addresses the Unraid icon font');
         threeu_rrmdir($root);
     }
+
+    /** The existence probe: one docker ps list call, no inspect; a failed
+     *  daemon is null (cannot disprove); varLogPlugins globs .plg names. */
+    public static function testLiveExistenceProbes(): void {
+        $cmds = [];
+        $ex = self::fake([["alpha\nbeta\n", 0]], $cmds);
+        $names = (new Inventory([], $ex))->liveContainerNames();
+        T::eq(['alpha', 'beta'], $names, 'docker ps names are parsed one per line');
+        T::ok(str_contains($cmds[0] ?? '', 'docker ps -a --format'),
+            'the probe is one docker ps list call');
+        T::ok(!str_contains($cmds[0] ?? '', 'inspect'),
+            'the probe never calls docker inspect');
+
+        $cmds = [];
+        $ex = self::fake([['', 1]], $cmds);
+        T::eq(null, (new Inventory([], $ex))->liveContainerNames(),
+            'a silent daemon returns null, never an empty list');
+
+        $dir = threeu_tmpdir('live');
+        touch($dir . '/alpha.plg');
+        touch($dir . '/beta.plg');
+        touch($dir . '/notes.txt');
+        $inv = new Inventory(['varLogPlugins' => $dir]);
+        $ids = $inv->livePluginIds();
+        sort($ids);
+        T::eq(['alpha.plg', 'beta.plg'], $ids, 'only .plg files list as installed plugins');
+        T::eq(null, (new Inventory(['varLogPlugins' => $dir . '/missing']))->livePluginIds(),
+            'a missing varlog directory returns null (cannot disprove)');
+        threeu_rrmdir($dir);
+
+        // the pure drop helper keeps all rows when the probe could not answer
+        $rows = ['a' => ['x' => 1], 'b' => ['x' => 2]];
+        T::eq(['a' => ['x' => 1]], threeu_drop_removed($rows, ['a']),
+            'rows absent from the live list are dropped');
+        T::eq($rows, threeu_drop_removed($rows, null),
+            'a null live list keeps every row');
+        T::eq([], threeu_drop_removed($rows, []),
+            'an empty live answer drops every row');
+    }
 }

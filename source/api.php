@@ -75,6 +75,18 @@ $settings = $config->load();
 switch ($action) {
 case 'get-status':
     $state = threeu_json_read($P['stateFile']) ?? [];
+    /* A row whose plugin or container was removed since the last check is
+       dropped here by a live existence probe, so the list and the counts stop
+       showing it without waiting for the next check. A probe that cannot
+       answer keeps every row. */
+    $inventory = new Inventory();
+    $state['plugins'] = threeu_drop_removed(
+        is_array($state['plugins'] ?? null) ? $state['plugins'] : [],
+        $inventory->livePluginIds());
+    if (!empty($state['containers']) && is_array($state['containers'])) {
+        $state['containers'] = threeu_drop_removed(
+            $state['containers'], $inventory->liveContainerNames());
+    }
     $now = time();
     $changelog = new Changelog();
 

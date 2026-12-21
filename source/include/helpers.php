@@ -300,6 +300,23 @@ function threeu_registry_link(string $image, ?string $sourceRepo = null,
             'title' => $host . ': open the registry page'];
 }
 
+/**
+ * Rows whose id is in the live existence list. A null list means the probe
+ * could not answer, so every row is kept: an unproven removal never hides an
+ * item. PURE.
+ * @param array<string,array> $rows state rows keyed by id
+ * @param string[]|null $live live ids or names, null when unknown
+ */
+function threeu_drop_removed(array $rows, ?array $live): array {
+    if ($live === null) return $rows;
+    $keep = array_flip($live);
+    $out = [];
+    foreach ($rows as $id => $row) {
+        if (isset($keep[(string)$id])) $out[$id] = $row;
+    }
+    return $out;
+}
+
 /** "unmanaged" as an error code, so the pill, the button and the Errors view agree. */
 function threeu_container_error(?string $error, ?string $manager, bool $hasTemplate): ?string {
     if ($error !== null) return $error;

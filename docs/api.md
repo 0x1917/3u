@@ -33,6 +33,12 @@ and request token. A request without a valid session gets HTTP 403.
 
 Returns the state document. No input.
 
+A row whose plugin or container no longer exists is dropped before projection,
+so the list and the counts stop showing a removed item before the next check.
+The probe is an existence check only: `/var/log/plugins/<id>` for a plugin, and
+one `docker ps -a` list call for containers. When the probe cannot answer (no
+varlog directory, docker down), every row is kept.
+
 | Field             | Type            | Meaning                                                                                                                     |
 | ----------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `lastCheck`       | string or null  | ISO 8601 time of the last completed check                                                                                   |

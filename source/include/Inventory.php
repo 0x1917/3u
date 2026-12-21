@@ -335,6 +335,37 @@ final class Inventory {
     }
 
     /**
+     * Installed plugin ids (/var/log/plugins/*.plg basenames), or null when the
+     * directory cannot be listed. One glob, no manifest parsing: the existence
+     * probe behind dropping removed rows.
+     * @return string[]|null
+     */
+    public function livePluginIds(): ?array {
+        $dir = rtrim($this->paths['varLogPlugins'], '/');
+        if (!is_dir($dir)) return null;
+        $ids = [];
+        foreach (glob($dir . '/*.plg') ?: [] as $file) $ids[] = basename($file);
+        return $ids;
+    }
+
+    /**
+     * Names of every container Docker knows (any state), or null when the
+     * daemon did not answer. One `docker ps` list call: no inspect, no image,
+     * no update check.
+     * @return string[]|null
+     */
+    public function liveContainerNames(): ?array {
+        [$out, $code] = $this->run('docker ps -a --format ' . escapeshellarg('{{.Names}}'));
+        if ($code !== 0) return null;
+        $names = [];
+        foreach (explode("\n", (string)$out) as $line) {
+            $line = trim($line);
+            if ($line !== '') $names[] = $line;
+        }
+        return $names;
+    }
+
+    /**
      * docker inspect over all containers, 50 ids per call.
      * @return array<int,array{name:string,image:string,running:bool,manager:?string,
      *               labels:array,network:string,bindings:array<string,string>,ip:?string}>

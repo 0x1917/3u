@@ -16,6 +16,33 @@ final class ApiProjectionTest {
                                  array $env = []): array {
         $root = dirname(__DIR__);
         $payload = $root . '/source';
+        /* Secure the existence probe: seed the varlog and a docker stub from
+           the state fixture unless the case supplies its own, so no host's
+           installed plugins or containers decide a projection test. */
+        $state = threeu_json_read($dir . '/state.json');
+        if (is_array($state)) {
+            if (!array_key_exists('THREEU_VARLOG_PLUGINS', $env)) {
+                $varlog = $dir . '/live-plugins';
+                if (!is_dir($varlog)) mkdir($varlog, 0777, true);
+                foreach (array_keys((array)($state['plugins'] ?? [])) as $id) {
+                    if (is_string($id) && $id !== '' && !str_contains($id, '/')) {
+                        @touch($varlog . '/' . $id);
+                    }
+                }
+                $env['THREEU_VARLOG_PLUGINS'] = $varlog;
+            }
+            if (!array_key_exists('PATH', $env)) {
+                $bin = $dir . '/bin';
+                if (!is_dir($bin)) mkdir($bin, 0777, true);
+                $script = "#!/bin/sh\n";
+                foreach (array_keys((array)($state['containers'] ?? [])) as $name) {
+                    if (is_string($name) && $name !== '') $script .= 'echo ' . escapeshellarg($name) . "\n";
+                }
+                file_put_contents($bin . '/docker', $script);
+                chmod($bin . '/docker', 0755);
+                $env['PATH'] = $bin . ':' . (getenv('PATH') ?: '/usr/bin:/bin');
+            }
+        }
         $cmd = 'THREEU_API_TEST=1'
             . ' THREEU_PLUGIN_DIR=' . escapeshellarg($payload)
             . ' THREEU_STATE_DIR=' . escapeshellarg($dir)
@@ -562,6 +589,66 @@ final class ApiProjectionTest {
         T::ok(!str_contains((string)json_encode($doc), $token),
             'get-status never returns the token');
 
+        threeu_rrmdir($dir);
+    }
+
+    /**
+     * A row whose plugin or container was removed since the last check leaves
+     * the status document at once: get-status drops it on a live existence
+     * probe (a varlog glob, one docker ps list call), not a full check. A probe
+     * that cannot answer keeps every row.
+     */
+    public static function testRemovedItemsLeaveTheProjection(): void {
+        $dir = threeu_tmpdir('removed');
+        file_put_contents($dir . '/state.json', json_encode([
+            'plugins' => [
+                'keep.plg' => ['name' => 'keep', 'installedVersion' => '1.0',
+                               'upstreamVersion' => '1.1', 'available' => true],
+                'gone.plg' => ['name' => 'gone', 'installedVersion' => '1.0',
+                               'upstreamVersion' => '1.1', 'available' => true],
+            ],
+            'containers' => [
+                'live' => ['name' => 'live', 'image' => 'acme/one:latest', 'tag' => 'latest',
+                           'available' => true],
+                'removed' => ['name' => 'removed', 'image' => 'acme/two:latest', 'tag' => 'latest',
+                              'available' => true],
+            ],
+        ]));
+        mkdir($dir . '/live-plugins', 0777, true);
+        touch($dir . '/live-plugins/keep.plg');
+        mkdir($dir . '/bin', 0777, true);
+        file_put_contents($dir . '/bin/docker', "#!/bin/sh\necho live\n");
+        chmod($dir . '/bin/docker', 0755);
+        $path = $dir . '/bin:' . (getenv('PATH') ?: '/usr/bin:/bin');
+        $env = ['THREEU_VARLOG_PLUGINS' => $dir . '/live-plugins', 'PATH' => $path];
+
+        [$doc] = self::call($dir, ['action' => 'get-status'], null, $env);
+        $data = (array)($doc['data'] ?? []);
+        $plugins = self::byId((array)($data['plugins'] ?? []));
+        $containers = self::byId((array)($data['containers'] ?? []));
+        T::ok(isset($plugins['keep.plg']), 'an installed plugin stays in the list');
+        T::eq(false, isset($plugins['gone.plg']), 'a removed plugin leaves the list');
+        T::ok(isset($containers['live']), 'a live container stays in the list');
+        T::eq(false, isset($containers['removed']), 'a removed container leaves the list');
+        T::eq(1, $data['counts']['pluginsAvailable'] ?? null,
+            'the available count ignores the removed plugin');
+        T::eq(1, $data['counts']['containersAvailable'] ?? null,
+            'the available count ignores the removed container');
+
+        // a failed docker probe keeps every container row
+        file_put_contents($dir . '/bin/docker', "#!/bin/sh\nexit 1\n");
+        chmod($dir . '/bin/docker', 0755);
+        [$doc] = self::call($dir, ['action' => 'get-status'], null, $env);
+        $containers = self::byId((array)($doc['data']['containers'] ?? []));
+        T::ok(isset($containers['live'], $containers['removed']),
+            'a silent daemon keeps every container row');
+
+        // a missing varlog directory keeps every plugin row
+        [$doc] = self::call($dir, ['action' => 'get-status'], null,
+            ['THREEU_VARLOG_PLUGINS' => $dir . '/missing', 'PATH' => $path]);
+        $plugins = self::byId((array)($doc['data']['plugins'] ?? []));
+        T::ok(isset($plugins['keep.plg'], $plugins['gone.plg']),
+            'an unreadable varlog keeps every plugin row');
         threeu_rrmdir($dir);
     }
 

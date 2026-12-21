@@ -295,7 +295,10 @@ line, and is stored in `state.json.lastUpdate`:
 
 ## GUI request path
 
-1. Reads go to `/plugins/3u/api.php` as POST + JSON.
+1. Reads go to `/plugins/3u/api.php` as POST + JSON. `get-status` drops rows
+   whose plugin or container was removed since the last check, using an
+   existence probe (a varlog glob, one `docker ps -a` list call), never a
+   check; a probe that cannot answer keeps every row.
 2. Buttons POST `3u <subcommand> nchan` to the webGUI's `StartCommand.php`,
    which looks the bare script name up in `plugins/*/scripts/`.
 3. The runner publishes its lines to the nchan `plugins` channel. The page also
