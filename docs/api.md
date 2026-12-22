@@ -123,6 +123,17 @@ the image names no repository path.
 | `codeberg.org/<owner>/<name>` | `codeberg.org/<owner>/-/packages/container/<name>` (redirects to the newest version)                                           | `codeberg` |
 | anything else                 | `https://<host>/<owner>/<name>`                                                                                                | `cube`     |
 
+### `get-console`
+
+Returns the stored console log tail: `{lines: [...], total: N}`, where `lines`
+is the last 500 stored `ts:level:3u: message` lines and `total` is the number of
+lines the file holds. No input. A new tab calls it on open to fill the pane.
+
+### `clear-console`
+
+Empties the stored console log (the state file and its flash snapshot). Returns
+`{"cleared": true}`. The console's Clear button calls it after clearing the pane.
+
 ### `get-settings`
 
 | Field               | Meaning                                                                        |

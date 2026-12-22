@@ -27,6 +27,8 @@ function threeu_paths(array $overrides = []): array {
         'ledgerFile'   => THREEU_STATE_DIR . '/announced.json',
         // the names of installed builds, which their tags may no longer carry (ImageVersions)
         'imageVersionsFile' => THREEU_STATE_DIR . '/image-versions.json',
+        // 3U's console history: one log line per line, kept across tabs and restarts
+        'consoleFile'  => THREEU_STATE_DIR . '/console.log',
         'runner'       => THREEU_PLUGIN_DIR . '/scripts/3u',
         // update_container's own pull, run first so a refused pull keeps its reason
         'pullImage'    => THREEU_PLUGIN_DIR . '/scripts/pull-image',
@@ -64,7 +66,8 @@ function threeu_paths(array $overrides = []): array {
     // a redirected state dir takes its derived files with it (the tests' scratch trees)
     if (isset($overrides['stateDir'])) {
         $dir = rtrim((string)$overrides['stateDir'], '/');
-        $overrides += ['ledgerFile' => $dir . '/announced.json', 'imageVersionsFile' => $dir . '/image-versions.json'];
+        $overrides += ['ledgerFile' => $dir . '/announced.json', 'imageVersionsFile' => $dir . '/image-versions.json',
+            'consoleFile' => $dir . '/console.log'];
     }
     return array_merge($paths, $overrides);
 }
@@ -367,6 +370,67 @@ function threeu_log(string $level, string $msg): void {
     threeu_pub(threeu_log_line($level, $msg) . "\n");
 }
 
+/**
+ * The persistent console file: null until an entry point (runner, api.php) arms it,
+ * so tests and library calls never write the box's real log by accident.
+ */
+function threeu_console_log_file(?string $file = null): ?string {
+    static $path = null;
+    if ($file !== null) $path = $file;
+    return $path;
+}
+
+/**
+ * Append 3U's own log lines (`ts:level:3u: message`) to the persistent console
+ * file under one lock and cap it at the last 1000 lines. Foreign text and
+ * non-log output (version, advisory prose, docker logs) never enters.
+ */
+function threeu_console_record(string $line): void {
+    $file = threeu_console_log_file();
+    if ($file === null || $file === '') return;
+    $lines = [];
+    foreach (preg_split('/\r?\n/', $line) as $one) {
+        $one = rtrim((string)$one, "\r");
+        if ($one !== '' && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}:(info|warn|error):3u: /', $one)) $lines[] = $one;
+    }
+    if (!$lines) return;
+    $fh = @fopen($file, 'c+');
+    if ($fh === false) return;
+    if (!flock($fh, LOCK_EX)) { fclose($fh); return; }
+    fseek($fh, 0, SEEK_END);
+    fwrite($fh, implode("\n", $lines) . "\n");
+    $size = ftell($fh);
+    if ($size > 262144) {
+        fseek($fh, 0);
+        $all = explode("\n", (string)stream_get_contents($fh));
+        $keep = array_values(array_filter($all, fn ($l) => $l !== ''));
+        if (count($keep) > 1000) $keep = array_slice($keep, -1000);
+        ftruncate($fh, 0);
+        fseek($fh, 0);
+        fwrite($fh, implode("\n", $keep) . "\n");
+        fflush($fh);
+    }
+    flock($fh, LOCK_UN);
+    fclose($fh);
+}
+
+/** The stored console tail, oldest first, plus how many lines the file holds. */
+function threeu_console_read(int $tail = 500): array {
+    $file = threeu_console_log_file();
+    if ($file === null || $file === '' || !is_file($file)) return ['lines' => [], 'total' => 0];
+    $raw = @file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    if (!is_array($raw)) return ['lines' => [], 'total' => 0];
+    $raw = array_values(array_filter($raw, fn ($l) => (bool)preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}:(info|warn|error):3u: /', $l)));
+    $total = count($raw);
+    return ['lines' => $tail > 0 && $total > $tail ? array_slice($raw, -$tail) : $raw, 'total' => $total];
+}
+
+/** Drop the console history: the Clear button empties the stored record too. */
+function threeu_console_clear(): void {
+    $file = threeu_console_log_file();
+    if ($file !== null && $file !== '' && is_file($file)) @unlink($file);
+}
+
 /** syslog through `logger`; the message stays bare, syslog adds the envelope. */
 function threeu_logger(string $msg): void {
     // the `logger` binary, not syslog(): the runner tests capture it with a stub on PATH
@@ -380,6 +444,9 @@ function threeu_logger(string $msg): void {
  * it is buffered for the response instead.
  */
 function threeu_pub(string $line, string $channel = 'plugins'): void {
+    /* every 3U narration line goes through here, so the persistent console
+       catches manual and scheduled runs alike, with or without a subscriber */
+    if ($channel === 'plugins') threeu_console_record($line);
     static $nchan = null;
     if ($nchan === null) {
         $argv = $GLOBALS['argv'] ?? null;

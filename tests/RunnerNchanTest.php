@@ -80,6 +80,12 @@ final class RunnerNchanTest {
         T::ok(str_starts_with($parsed[count($parsed) - 1] ?? '', 'DONE update-all'),
             'terminal DONE line reached the channel');
         T::ok(!str_contains($out, ':3u: '), 'nothing narrated to stdout in nchan mode');
+        $stored = (string)@file_get_contents($state . '/console.log');
+        T::ok(str_contains($stored, 'DONE update-all'), 'the run is recorded in the persistent console file');
+        $rows = array_values(array_filter(explode("\n", trim($stored)),
+            fn ($l) => (bool)preg_match(T::LOG_META, $l)));
+        T::eq(count($rows), count(array_filter(explode("\n", trim($stored)), fn ($l) => $l !== '')),
+            'every stored console line carries the 3U log shape');
     }
 
     public static function testWithoutNchanStaysOnStdout(): void {
@@ -94,6 +100,9 @@ final class RunnerNchanTest {
         T::ok(count(array_filter(T::logMsgs($out), fn ($m) => str_starts_with($m, 'DONE update-all'))) === 1,
             'DONE stays on stdout without the token');
         T::eq('', (string)file_get_contents($log), 'publish() never called without the token');
+        $stored = (string)@file_get_contents($state . '/console.log');
+        T::ok(str_contains($stored, 'DONE update-all'),
+            'a scheduled run without nchan still records the console file');
     }
 
     public static function testNchanPublishesSingleLine(): void {

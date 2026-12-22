@@ -40,6 +40,7 @@ $argc = count($argv);
 $cmd = $argv[0] ?? '';
 
 $P = threeu_paths();
+threeu_console_log_file($P['consoleFile']);
 
 switch ($cmd) {
 case 'check': {

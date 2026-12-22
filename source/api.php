@@ -69,6 +69,7 @@ if (!is_array($body)) $body = $_POST;
 $action = (string)($body['action'] ?? '');
 
 $P = threeu_paths();
+threeu_console_log_file($P['consoleFile']);
 $config = new Config($P['defaultsFile'], $P['settingsFile']);
 $settings = $config->load();
 
@@ -217,6 +218,18 @@ case 'get-status':
         'settingsWarning' => $config->loadError !== '' ? $config->loadError : null,
     ];
     echo json_encode(['ok' => true, 'data' => $data]);
+    break;
+
+case 'get-console':
+    // the console history: the stored tail, so a new tab opens on the log
+    echo json_encode(['ok' => true, 'data' => threeu_console_read(500)]);
+    break;
+
+case 'clear-console':
+    // the pane's Clear empties the stored history too, snapshot included
+    threeu_console_clear();
+    @unlink(rtrim((string)$P['flashDir'], '/') . '/console.log');
+    echo json_encode(['ok' => true, 'data' => ['cleared' => true]]);
     break;
 
 case 'get-settings':

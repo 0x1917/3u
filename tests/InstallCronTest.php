@@ -15,7 +15,7 @@
  */
 final class InstallCronTest {
 
-    private const LINE = '0 3 * * * /usr/local/emhttp/plugins/3u/scripts/3u check --auto >/dev/null 2>&1';
+    private const LINE = '0 3 * * * /usr/local/emhttp/plugins/3u/scripts/3u check --auto nchan >/dev/null 2>&1';
     private const DYNAMIX = '*/1 * * * * /usr/local/emhttp/plugins/dynamix/scripts/monitor &> /dev/null';
 
     /** The install script (the bash FILE without a Method), entities expanded. */

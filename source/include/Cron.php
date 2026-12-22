@@ -43,9 +43,10 @@ final class Cron {
         return ($settings['schedule']['preset'] ?? '') === 'off';
     }
 
-    /** Full job line: expression + runner path. */
+    /** Full job line: expression + runner path. The trailing `nchan` token
+     *  lets an unattended run narrate to an open console pane. */
     public function jobLine(string $expr): string {
-        return $expr . ' ' . $this->runnerPath . ' check --auto >/dev/null 2>&1';
+        return $expr . ' ' . $this->runnerPath . ' check --auto nchan >/dev/null 2>&1';
     }
 
     /** Returns null when the job is already installed, true when written, false on failure. */

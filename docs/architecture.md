@@ -301,10 +301,13 @@ line, and is stored in `state.json.lastUpdate`:
    check; a probe that cannot answer keeps every row.
 2. Buttons POST `3u <subcommand> nchan` to the webGUI's `StartCommand.php`,
    which looks the bare script name up in `plugins/*/scripts/`.
-3. The runner publishes its lines to the nchan `plugins` channel. The page also
-   listens to `docker` for the container manager's log. The console keeps only
-   lines carrying 3U's prefix (see [api.md](api.md#output-format)); the run
-   dialog shows the full log.
+3. The runner publishes its lines to the nchan `plugins` channel, and every 3U
+   line is also appended to `console.log` in the state dir (saved to flash at
+   shutdown). The page also listens to `docker` for the container manager's log.
+   The console keeps only lines carrying 3U's prefix (see
+   [api.md](api.md#output-format)); a new tab opens on the stored tail, and the
+   scheduled cron run passes `nchan` too so its lines reach an open pane. The
+   run dialog shows the full log.
 4. Every run ends with `DONE <mode>`.
 
 Layer-progress messages on `docker` drive a live block in the run dialog: one

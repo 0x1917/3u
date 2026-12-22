@@ -16,6 +16,11 @@
       + ':' + level + ':3u: ' + text;
   }
   var consoleBuf = [];
+  /* lines loaded from the server's stored console: a later nchan echo of the
+     same event is not shown twice */
+  var historySeen = {};
+  var consoleHistoryAsked = false;
+  var consoleClearCount = 0;
   /* the update dialog's run log, trimmed to RUN_TAIL; the dialog states its own cut */
   var runBuf = [];
   /* A pull's live byte counters are painted as a block at the end of the run
@@ -197,6 +202,7 @@
   function consoleAppend(line, channel) {
     if (line === undefined || line === null) { return; }
     if (channel === 'plugins' && isReplayedLine(line)) { return; }
+    if (channel === 'plugins' && historySeen[String(line)]) { return; }
     /* widget traffic repaints the live block */
     if (channel === 'docker' && noteActivity(line)) { livePaint(); }
     var text = (channel === 'docker') ? formatDockerMessage(line) : String(line);
@@ -323,8 +329,54 @@
     paintPre(modal, esc(run) + '\n');
   }
 
-  /* page memory only: a fresh tab starts empty instead of replaying an old run */
+  /* Page memory only for nchan replay: the server's stored console fills a
+     fresh tab on open (loadConsoleHistory below). */
   var PAGE_OPENED_AT = Date.now();
+
+  /* Merge the server's stored log into what this tab already shows. Lines
+     already present (a live nchan echo received while loading) are not shown
+     twice; the combined pane stays chronological and keeps its tail limit. */
+  function mergeConsoleLines(lines, total) {
+    var i, line, have = {}, added = [];
+    for (i = 0; i < consoleBuf.length; i++) {
+      have[consoleBuf[i]] = (have[consoleBuf[i]] || 0) + 1;
+    }
+    for (i = 0; i < lines.length; i++) {
+      line = String(lines[i] == null ? '' : lines[i]).replace(/\r$/, '');
+      if (!META.test(line)) { continue; }
+      historySeen[line] = true;
+      if (have[line]) { have[line]--; continue; }
+      added.push(line);
+    }
+    if (total > lines.length) {
+      consoleTrimmed = Math.max(consoleTrimmed, total - lines.length);
+    }
+    if (!added.length) {
+      if (consoleTrimmed > 0) { consoleRender(); }
+      return;
+    }
+    consoleBuf = consoleBuf.concat(added);
+    consoleBuf.sort(function (a, b) {
+      var x = String(a).slice(0, 19), y = String(b).slice(0, 19);
+      return x < y ? -1 : (x > y ? 1 : 0);
+    });
+    while (consoleBuf.length > CONSOLE_TAIL) { consoleBuf.shift(); consoleTrimmed++; }
+    consoleRender();
+  }
+
+  /* A new tab opens on the server's console log, so history survives a reload
+     or a tab switch; scheduled checks wrote there too. */
+  function loadConsoleHistory() {
+    if (consoleHistoryAsked) { return; }
+    consoleHistoryAsked = true;
+    var mark = consoleClearCount;
+    try {
+      api('get-console', {}).done(function (doc) {
+        if (mark !== consoleClearCount || !doc || !Array.isArray(doc.lines)) { return; }
+        mergeConsoleLines(doc.lines, Number(doc.total) || 0);
+      });
+    } catch (e) { /* history is optional; live nchan lines still arrive */ }
+  }
 
   function makeSub(channel) {
     if (typeof window.NchanSubscriber !== 'function') { return null; }
@@ -339,6 +391,7 @@
     start: function () {
       if (consoleRunning) { return; }
       consoleRunning = true;
+      loadConsoleHistory();
       if (!consoleSubs.plugins) { consoleSubs.plugins = makeSub('plugins'); }
       if (!consoleSubs.docker) { consoleSubs.docker = makeSub('docker'); }
       var ch;
@@ -358,14 +411,18 @@
       consoleRunning = false;
     },
     clear: function () {
+      consoleClearCount++;
       consoleBuf = [];
       consoleTrimmed = 0;
+      historySeen = {};
       /* cleared with the pane, so an open dialog does not replay what was dropped */
       runBuf = [];
       runDropped = 0;
       liveReset();
       if (modalState) { modalState.start = 0; }
       consoleRender();
+      /* the stored history goes with it: a new tab opens empty after a Clear */
+      try { api('clear-console', {}); } catch (e) { /* the pane is already clear */ }
     },
     lines: function () { return consoleBuf.slice(0); },
     live: function () { return liveText(); }

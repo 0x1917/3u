@@ -4,9 +4,9 @@
  *   - the tail trim is LOUD: when the 500-line limit drops older lines the
  *     pane says how many it no longer shows, and the note itself is never
  *     trimmed (the log used to lose its front with no trace),
- *   - nothing is persisted: a reload or a tab switch starts from an empty
- *     pane,
- *   - an explicit Clear is a clean slate: it drops the note too,
+ *   - the console survives a new tab: it opens on the server's stored history
+ *     (scheduled checks included) and a live nchan echo is not doubled,
+ *   - an explicit Clear is a clean slate and clears the stored history too,
  *   - only 3U's own `DONE` log line ends a 3U run — a bare `_DONE_` from the OS
  *     plugin manager on the shared 'plugins' channel is ignored,
  *   - the dialog's title answers the runner's RESULT line: a run that ended
@@ -104,8 +104,9 @@ function Storage(seed) {
   };
 }
 
-/* Stub runtime: one page, one console pane, one run dialog. */
-function boot(storage) {
+/* Stub runtime: one page, one console pane, one run dialog. $console is the
+   server's stored console answer for get-console: {lines:[], total:N}. */
+function boot(storage, consoleHistory) {
   const posts = [];
   jQuery.post = function (url, body) {
     const d = Deferred();
@@ -159,6 +160,7 @@ function boot(storage) {
   $.post = jQuery.post;
 
   const subs = [];
+  const actions = [];
   const swalCalls = [];
   function swalStub(opts, cb) {
     swalCalls.push({ opts, cb });
@@ -186,10 +188,17 @@ function boot(storage) {
   XHR.prototype.send = function (body) {
     let action = '';
     try { action = JSON.parse(body).action; } catch (e) { /* ignore */ }
+    actions.push(action);
     this.status = 200;
-    this.responseText = JSON.stringify({ ok: true, data: action === 'get-status'
-      ? { lastCheck: null, checking: false, plugins: [], containers: [] }
-      : { settings: {}, defaults: {} } });
+    let data = { settings: {}, defaults: {} };
+    if (action === 'get-status') {
+      data = { lastCheck: null, checking: false, plugins: [], containers: [] };
+    } else if (action === 'get-console') {
+      data = consoleHistory || { lines: [], total: 0 };
+    } else if (action === 'clear-console') {
+      data = { cleared: true };
+    }
+    this.responseText = JSON.stringify({ ok: true, data });
     if (this.onload) { this.onload(); }
   };
   global.XMLHttpRequest = XHR;
@@ -208,7 +217,7 @@ function boot(storage) {
 
   function closeModal() { modalOpen = false; }
 
-  return { api, emit, pane, title, modal, note, confirmBtn, startRun, closeModal, subs, storage, swalCalls, body, posts };
+  return { api, emit, pane, title, modal, note, confirmBtn, startRun, closeModal, subs, storage, swalCalls, body, posts, actions };
 }
 
 /* The finished banner dismisses itself after a 10s product timer; the
@@ -271,7 +280,7 @@ async function main() {
     eq(500, page.api.console.lines().length, 'the buffer itself never grows past the limit');
   }
 
-  // Nothing is kept
+  // A new tab opens on the server's stored console
   {
     const storage = Storage();
     const first = boot(storage);
@@ -281,21 +290,22 @@ async function main() {
     await wait(450);
 
     ok(!Object.prototype.hasOwnProperty.call(storage._data, 'threeu.console.v1'),
-      'the console tail is never mirrored to storage');
+      'the console tail is never mirrored to session storage');
 
-    const second = boot(storage);
-    eq(0, second.api.console.lines().length, 'a fresh page starts with an empty console');
-    eq('', second.pane.innerHTML, 'and paints nothing from a previous tab');
+    const stored = first.api.console.lines().slice();
+    const second = boot(storage, { lines: stored, total: stored.length });
+    eq(3, second.api.console.lines().length, 'a fresh tab opens on the stored console history');
+    ok(second.pane.innerHTML.indexOf('updated a.plg') >= 0, 'and paints it');
 
     /* a retained line replayed by nchan carries its publish time: it is history */
     second.emit('plugins', '2026-10-23 09:15:03:info:3u: DONE update: 1 of 1 updated.');
-    eq(0, second.api.console.lines().length, 'a replayed line from another tab is ignored');
+    eq(3, second.api.console.lines().length, 'a replayed nchan line is not added again');
 
     second.emit('plugins', log('info', 'check starting'));
-    eq(1, second.api.console.lines().length, 'a live line is kept');
+    eq(4, second.api.console.lines().length, 'a live line is kept');
   }
 
-  // Trim, no carry
+  // Trim, history carries and admits the cut
   {
     const storage = Storage();
     const first = boot(storage);
@@ -305,11 +315,23 @@ async function main() {
     ok(first.pane.innerHTML.indexOf('[10 earlier lines not shown') >= 0,
       'and admits to the 10 lines the limit dropped');
 
-    const second = boot(storage);
-    eq(0, second.api.console.lines().length, 'a new page carries none of that tail');
+    const stored = first.api.console.lines().slice();
+    const second = boot(storage, { lines: stored, total: 510 });
+    eq(500, second.api.console.lines().length, 'a new tab carries the stored tail');
+    ok(second.pane.innerHTML.indexOf('[10 earlier lines not shown') >= 0,
+      'and the trim note comes back with it');
   }
 
-  // Clear is clean
+  // Stored history and a live nchan echo of the same line are never doubled
+  {
+    const line = log('info', 'scheduled check line');
+    const page = boot(Storage(), { lines: [line], total: 1 });
+    eq(1, page.api.console.lines().length, 'a stored line is shown on open');
+    page.emit('plugins', line);
+    eq(1, page.api.console.lines().length, 'its live echo is not shown twice');
+  }
+
+  // Clear is clean, and clears the stored history too
   {
     const page = boot(Storage());
     for (let i = 0; i < 505; i++) { page.emit('plugins', log('info', 'line ' + i)); }
@@ -318,6 +340,7 @@ async function main() {
     eq(0, page.api.console.lines().length, 'Clear empties the pane');
     ok(page.pane.innerHTML.indexOf('earlier lines not shown') < 0,
       'a deliberate Clear starts a clean slate — the note goes with it');
+    ok(page.actions.indexOf('clear-console') >= 0, 'Clear also empties the server-side history');
   }
 
   // Foreign _DONE_

@@ -63,7 +63,7 @@ final class SchedulerTest {
             return 0;
         });
         $job = $cron->jobLine('37 3 * * *');
-        T::eq('37 3 * * * ' . $runner . ' check --auto >/dev/null 2>&1', $job, 'job = line + runner path + check --auto');
+        T::eq('37 3 * * * ' . $runner . ' check --auto nchan >/dev/null 2>&1', $job, 'job = line + runner path + check --auto nchan');
         $changed = $cron->install($job);
         T::ok($changed, 'install reports change on first write');
         T::ok(is_file($cronFile), 'cron file created');
