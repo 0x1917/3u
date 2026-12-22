@@ -1752,6 +1752,8 @@ final class RegistryTest {
         $out = (string)ob_get_clean();
         T::eq('sha256:' . str_repeat('a', 64), $a, 'the lookup still answers, read with an anonymous token');
         T::eq($a, $b, 'later repos in the same run still read anonymously');
+        T::eq([true, false], [$reg->dockerhubRejected(), $reg->dockerhubCredentialOk()],
+            'the registry reports the refusal and no accepted credential');
 
         $auth = array_values(array_filter($seen, fn ($s) => str_contains($s[0], 'auth.docker.io/token')));
         T::eq(3, count($auth), 'one refused request, then one anonymous request per repo');

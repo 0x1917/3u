@@ -415,7 +415,7 @@
     html += '<fieldset><legend>Notifications</legend><div class="thu-grid">' +
       row('Events', '',
         '<div class="thu-checks">' +
-        '<label class="thu-check"><input type="checkbox" data-path="notify.enabled" data-bool="1"' + (get(s, 'notify.enabled') ? ' checked' : '') + '>Notify me about new updates</label>' +
+        '<label class="thu-check"><input type="checkbox" data-path="notify.enabled" data-bool="1"' + (get(s, 'notify.enabled') ? ' checked' : '') + '>Notify me about new updates and/or errors</label>' +
         '</div>') +
       deliverRowHtml(!!get(s, 'notify.enabled'), bm) +
       row('Test notification', '',
@@ -432,7 +432,6 @@
         errSpan('dockerhub.username')) +
       rowHtml('Docker Hub Token',
         'Docker Hub limits unauthenticated clients to <a href="' + DOCKER_PULLS_DOC + '" target="_blank" rel="noopener noreferrer">100 requests per 6 hours</a>.' +
-        ' With an API token, the rate limit is increased to 200 requests per 6 hours.' +
         ' To generate a token, go to Docker Hub > Account Settings > Personal access tokens > Generate new token (default settings).',
         '<input type="password" autocomplete="off" class="thu-token" data-path="dockerhub.token" value=""' +
         ' placeholder="' + (DOCKERHUB_TOKEN_SET ? TOKEN_MASK : 'optional: raises the pull rate limit') + '">' +
@@ -441,7 +440,6 @@
         errSpan('dockerhub.token')) +
       rowHtml('GitHub Token',
         'GitHub limits unauthenticated clients to <a href="' + GH_RATE_DOC + '" target="_blank" rel="noopener noreferrer">60 requests per hour</a>.' +
-        ' With an API token, the rate limit is increased to 5,000 requests per hour.' +
         ' To generate a token, go to GitHub > Settings > Developer Settings > Personal access tokens > Fine-grained tokens > Generate new token (default settings).',
         /* write-only: the field starts empty and empty keeps the stored token; a
            stored token shows the mask */

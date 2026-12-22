@@ -218,6 +218,43 @@ final class Notify {
         return $code;
     }
 
+    /** The first 12 hex digits of a token's hash: tells two tokens apart, never the token. PURE. */
+    public static function tokenPrint(string $token): string {
+        return substr(hash('sha256', $token), 0, 12);
+    }
+
+    /**
+     * A saved token answered 401 (mistyped, expired or revoked): one warning
+     * notice per token that breaks. A failed send is not marked, so the next
+     * check tries again. Nothing of the token reaches the notice or its file.
+     */
+    public function tokenBroken(string $service, string $fingerprint): int {
+        if (empty($this->settings['notify']['enabled'] ?? true)) return -1;
+        $name = $service === 'dockerhub' ? 'Docker Hub' : ($service === 'github' ? 'GitHub' : $service);
+        $kind = 'token-' . $service;
+        if (!$this->shouldSend($kind, $fingerprint)) return -1;
+        $what = $service === 'dockerhub'
+            ? 'Container images were pulled without it, so some version lookups may be incomplete.'
+            : 'Changelogs were pulled without it, so some changelogs may be limited or missing.';
+        $code = $this->send('3U: API Token Rejected',
+            $name . ' rejected the saved API token (HTTP 401)',
+            $what . ' Save a new token in Settings > User Utilities > 3U.',
+            'warning', false, self::EVENT);
+        if ($code === 0) $this->markSent($kind, $fingerprint);
+        return $code;
+    }
+
+    /** The token authenticated again: a later break is news again. */
+    public function tokenOk(string $service): void {
+        $kind = 'token-' . $service;
+        if ($this->sigState === null) {
+            $this->sigState = threeu_json_read($this->sigFile()) ?? [];
+        }
+        if (!array_key_exists($kind, $this->sigState)) return;
+        unset($this->sigState[$kind]);
+        threeu_state_write($this->sigFile(), $this->sigState);
+    }
+
     /** Why the other update tools should go, for the notice and the install dialog. */
     public const OTHERS_WHY = "3U runs Unraid's own plugin and Docker checks on its schedule, so the "
         . "Plugins page and the Docker tab stay current without them. Each extra checker queries the same "

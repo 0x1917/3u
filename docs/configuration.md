@@ -191,10 +191,12 @@ versions.
 | Updates found     | `3U: Updates Available` | Counts, e.g. `3 updates available (2 plugins, 1 container)`     | One bullet per new item, grouped into Plugins and Containers |
 | Automatic updates | `3U: Auto-update`       | `Auto-updated N items`                                          | The same list                                                |
 | Failure           | `3U: Failure`           | The error, or the count                                         | One bullet per error when there are several                  |
+| API token rejected | `3U: API Token Rejected` | Which service refused the saved token, e.g. `GitHub rejected the saved API token (HTTP 401)` | What runs without it, and where to save a new token |
 | Installed         | `3U: Installed`         | What 3U does; sent once on first install, even with notices off | The other update tools that are on, and how to turn each off |
 
 A scheduled run sends them in that order: updates found, automatic updates,
-then failures.
+then failures. An API token rejected notice is sent once per broken token and
+again only after that token works or a different token breaks.
 
 **No repeats.** 3U doesn't use the notify script's per-boot `-x` ticket, which
 would silence every notice after the first until a reboot. Instead:

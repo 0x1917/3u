@@ -31,6 +31,8 @@ final class Check {
     private $fetcher;
     /** The GitHub API token from settings; empty = anonymous. */
     private string $token;
+    /** The check's /rate_limit probe authenticated the GitHub token this run. */
+    private bool $githubTokenOk = false;
     /** The Docker Hub token from settings; empty = anonymous pulls. */
     private string $dockerhubToken = '';
     /** The Docker Hub username the token belongs to; Docker Hub auth needs both. */
@@ -259,6 +261,7 @@ final class Check {
             threeu_log('info', 'changelog cache warmed for ' . $warmed
                 . ' container' . ($warmed === 1 ? '' : 's') . ' with an update available');
         }
+        $this->reportTokenHealth($settings);
         // the run's verdict in one line
         threeu_log('info', self::detectedSummary($state));
         threeu_log('info', 'DONE check');
@@ -465,7 +468,33 @@ final class Check {
     private function checkToken(): void {
         if ($this->token === '') return;
         $res = $this->probeToken();
-        if (is_array($res) && (int)($res['code'] ?? 0) === 401) $this->changelog->dropToken();
+        $code = is_array($res) ? (int)($res['code'] ?? 0) : 0;
+        if ($code === 401) $this->changelog->dropToken();
+        elseif ($code === 200) $this->githubTokenOk = true;
+    }
+
+    /**
+     * One Unraid notice when a saved token answers 401, and the notice is
+     * forgotten again once that token works: a broken token is news once, not
+     * every check. Only runs when a token is saved; notify.enabled gates it.
+     */
+    private function reportTokenHealth(array $settings): void {
+        if ($this->token === '' && $this->dockerhubToken === '') return;
+        $notify = new Notify($settings, null, null, $this->paths);
+        if ($this->token !== '') {
+            if ($this->changelog->tokenRejected()) {
+                $notify->tokenBroken('github', Notify::tokenPrint($this->token));
+            } elseif ($this->githubTokenOk) {
+                $notify->tokenOk('github');
+            }
+        }
+        if ($this->dockerhubToken !== '') {
+            if ($this->registry->dockerhubRejected()) {
+                $notify->tokenBroken('dockerhub', Notify::tokenPrint($this->dockerhubToken));
+            } elseif ($this->registry->dockerhubCredentialOk()) {
+                $notify->tokenOk('dockerhub');
+            }
+        }
     }
 
     /**

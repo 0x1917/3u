@@ -442,6 +442,48 @@ final class GithubTokenTest {
         threeu_rrmdir($tmp);
     }
 
+    /**
+     * A rejected GitHub token sends one Unraid notice per token, not one per
+     * check; the notice carries the cause and never the token.
+     */
+    public static function testCheckNotifiesOnceWhenTheGithubTokenIsRejected(): void {
+        $tmp = threeu_tmpdir('token-notify');
+        $paths = self::checkPaths($tmp);
+        $settings = threeu_json_read($paths['settingsFile']);
+        $settings['notify']['enabled'] = true;
+        file_put_contents($paths['settingsFile'], (string)json_encode($settings));
+        $log = $tmp . '/notify.log';
+        $script = $tmp . '/notify-stub';
+        file_put_contents($script, "#!/bin/sh\nprintf '%s\\n' \"\$*\" >> " . escapeshellarg($log) . "\nexit 0\n");
+        chmod($script, 0755);
+        $paths['notifyScript'] = $script;
+        $executor = fn (string $cmd): array => str_contains($cmd, 'pgrep') ? ["1001\n1002", 0] : ['', 0];
+        $fetcher = fn (string $url) => str_contains($url, '/rate_limit')
+            ? ['body' => '{"message":"Bad credentials"}', 'code' => 401, 'headers' => []]
+            : ['body' => '{}', 'code' => 200, 'headers' => []];
+        $tokenNotices = function () use ($log): array {
+            $lines = is_file($log) ? (file($log, FILE_IGNORE_NEW_LINES) ?: []) : [];
+            return array_values(array_filter($lines, fn ($l) => str_contains((string)$l, '3U: API Token Rejected')));
+        };
+        ob_start();
+        (new Check($paths, $executor, $fetcher))->run(false);
+        ob_end_clean();
+        $first = $tokenNotices();
+        T::eq(1, count($first), 'one token notice after the broken token is seen');
+        T::ok(str_contains($first[0] ?? '', 'GitHub rejected the saved API token (HTTP 401)')
+            && !str_contains((string)file_get_contents($log), self::TOKEN),
+            'it names the cause and never the token');
+        $sig = threeu_json_read($tmp . '/notify-sig.json') ?? [];
+        T::eq(true, isset($sig['token-github']) && str_contains((string)$sig['token-github'], Notify::tokenPrint(self::TOKEN)),
+            'the notice is recorded by token fingerprint');
+
+        ob_start();
+        (new Check($paths, $executor, $fetcher))->run(false);
+        ob_end_clean();
+        T::eq(1, count($tokenNotices()), 'the same broken token does not notify again on the next check');
+        threeu_rrmdir($tmp);
+    }
+
     /** One api.php call against the CLI harness with a fetch fixture; returns
      *  [doc, raw]. $fixture maps URL substrings to responses (false: no answer). */
     private static function apiCall(string $dir, array $body, ?array $fixture): array {

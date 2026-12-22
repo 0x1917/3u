@@ -52,6 +52,8 @@ final class Registry {
     private string $dockerhubUsername = '';
     /** Docker Hub answered 401 to the credential: the rest of this run pulls anonymously. */
     private bool $dockerhubRejected = false;
+    /** The Docker Hub credential authenticated at least once this run. */
+    private bool $dockerhubCredentialOk = false;
     /** @var ?string what a failed scan may cache: an error kind, '' (partial: store nothing), null (complete) */
     private ?string $reverseMiss = null;
     /** @var ?int 429 retries left in the scan in flight; null outside a scan */
@@ -757,6 +759,7 @@ final class Registry {
                 $res = $this->fetch($url, []);
             }
             if ($res !== false && (int)$res['code'] < 400) {
+                if ($headers !== [] && !$this->dockerhubRejected) $this->dockerhubCredentialOk = true;
                 $d = json_decode((string)($res['body'] ?? ''), true);
                 $t = is_array($d) ? ($d['token'] ?? $d['access_token'] ?? null) : null;
                 if (is_string($t) && $t !== '') $tok = $t;
@@ -776,6 +779,11 @@ final class Registry {
         threeu_log('warn', 'Docker Hub rejected the saved API token (HTTP 401: mistyped, expired, revoked, or wrong username). '
             . 'Reading images anonymously.');
     }
+
+    public function dockerhubRejected(): bool { return $this->dockerhubRejected; }
+
+    /** The saved credential authenticated during this run. */
+    public function dockerhubCredentialOk(): bool { return $this->dockerhubCredentialOk; }
 
     private function json(string $url, array $headers, string $ckey): ?array {
         $res = $this->fetchRetry($url, $headers);

@@ -510,4 +510,41 @@ final class NotifyTest {
         T::ok(str_contains($log3->cmds[0], escapeshellarg('Auto-updated 1 item')),
             'one auto-updated item reads "1 item": ' . $log3->cmds[0]);
     }
+
+    /** A broken token is one warning notice per token state, retried after a failed send. */
+    public static function testTokenBrokenNotifiesOncePerToken(): void {
+        $log = self::log();
+        $dir = threeu_tmpdir('notify-token');
+        $fp = Notify::tokenPrint('TESTTOKEN0123');
+        T::eq(12, strlen($fp), 'the token fingerprint is 12 hex digits');
+        T::ok(!str_contains($fp, 'TESTTOKEN0123'), 'and never holds the token');
+
+        $n = self::notify($log, 0, null, $dir);
+        T::eq(0, $n->tokenBroken('github', $fp), 'a broken token sends');
+        self::assertShape($log->cmds[0], '3U: API Token Rejected', 'warning 5');
+        T::ok(str_contains($log->cmds[0], 'GitHub rejected the saved API token (HTTP 401)'), 'it names the service and the cause');
+        T::ok(!str_contains($log->cmds[0], 'TESTTOKEN0123'), 'and never the token');
+
+        $again = self::notify($log, 0, null, $dir);
+        T::eq(-1, $again->tokenBroken('github', $fp), 'the same broken token does not notify again');
+        T::eq(1, count($log->cmds), 'one send so far');
+        T::eq(0, $again->tokenBroken('dockerhub', Notify::tokenPrint('DOCKERTOKEN')), 'Docker Hub has its own notice');
+        T::ok(str_contains($log->cmds[1], 'Docker Hub rejected the saved API token (HTTP 401)'), 'naming Docker Hub');
+        $again->tokenOk('github');
+        T::eq(0, $again->tokenBroken('github', $fp), 'once the token works, a later break is news again');
+
+        $log2 = self::log();
+        $dir2 = threeu_tmpdir('notify-token-fail');
+        $failing = self::notify($log2, 1, null, $dir2);
+        T::eq(1, $failing->tokenBroken('github', $fp), 'a failed send reports its code');
+        $retry = self::notify($log2, 0, null, $dir2);
+        T::eq(0, $retry->tokenBroken('github', $fp), 'and the next check tries again');
+
+        $log3 = self::log();
+        $off = self::notify($log3, 0, self::settings(['enabled' => false]));
+        T::eq(-1, $off->tokenBroken('github', $fp), 'disabled notifications stay silent');
+        T::eq(0, count($log3->cmds), 'and run no command');
+        threeu_rrmdir($dir);
+        threeu_rrmdir($dir2);
+    }
 }
