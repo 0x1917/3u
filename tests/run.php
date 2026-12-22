@@ -229,7 +229,7 @@ echo count($phpFiles), " php files linted\n";
 
 echo "== .page files (frontend territory; linted when present) ==\n";
 $pages = glob($ROOT . '/source/pages/*.page') ?: [];
-$allowedHeader = ['Menu', 'Type', 'Title', 'Icon', 'Tag', 'Code', 'Cond', 'Tabs', 'Lock', 'Nchan', 'Focus'];
+$allowedHeader = ['Menu', 'Type', 'Title', 'Name', 'Icon', 'Href', 'Link', 'Tag', 'Code', 'Cond', 'Tabs', 'Lock', 'Nchan', 'Focus'];
 foreach ($pages as $p) {
     $raw = (string)file_get_contents($p);
     $parts = explode("\n---\n", $raw, 2);
@@ -251,14 +251,15 @@ if (!$pages) echo "  (none yet — frontend builder territory)\n";
 
 echo "== plugin registration & navigation (Plugins-page row, /ThreeU tab group, Settings > User Utilities) ==\n";
 // 3U must be reachable from its row on the Unraid Plugins page and from the
-// Settings > "User Utilities" section, and must NOT add entries to the Unraid
-// navigation. The framework collects top-navigation pages with
-// find_pages('Tasks') / find_pages('Buttons') — a page whose Menu holds that
-// token — and finds the tabs of a page from find_pages('<page name>') when that
-// page is Type="xmenu". A Settings section groups its children the same way:
-// the OS page dynamix/Utilities.page (Title="User Utilities") holds every page
-// whose Menu holds the token "Utilities". tests/SettingsEntryTest.php
-// reproduces the grouping and asserts the placement and the link.
+// Settings > "User Utilities" section. The framework collects top-navigation
+// pages with find_pages('Tasks') / find_pages('Buttons') — a page whose Menu
+// holds that token — and finds the tabs of a page from find_pages('<page name>')
+// when that page is Type="xmenu". A Settings section groups its children the
+// same way: the OS page dynamix/Utilities.page (Title="User Utilities") holds
+// every page whose Menu holds the token "Utilities". tests/SettingsEntryTest.php
+// reproduces the grouping and asserts the placement and the link. The optional
+// sidebar shortcut (ThreeUSidebar.page) is the one sanctioned Buttons page:
+// its Cond follows the saved settings, tested by SidebarSettingTest.
 $pageDir = $ROOT . '/source';
 $header = [];
 foreach ($pages as $p) {
@@ -281,9 +282,11 @@ if (count($parent) !== 1) {
         echo "  FAIL: {$landing}.page must carry Menu=\"Utilities\" — the Settings > User Utilities entry — found \"" . ($header[$landing]['Menu'] ?? '') . "\"\n"; $bad++;
     }
     $tabs = [];
+    $navButtons = 0;
     foreach ($header as $n => $h) {
         if ($n === $landing) continue;
         $menu = $h['Menu'] ?? '';
+        if (strtok($menu, ':') === 'Buttons' || strtok($menu, ':') === 'Tasks') { $navButtons++; continue; }
         if ($menu === '' || strtok($menu, ':') !== $landing) {
             echo "  FAIL: {$n}.page must carry Menu=\"{$landing}:<rank>\" to be a tab of /{$landing}\n"; $bad++;
             continue;
@@ -293,8 +296,9 @@ if (count($parent) !== 1) {
         $tabs[$rank] = $n;
     }
     ksort($tabs, SORT_NATURAL);
-    if (count($tabs) !== count($header) - 1) { echo "  FAIL: every non-landing page needs a distinct tab rank\n"; $bad++; }
-    echo '  ok /' . $landing . ' (Menu="Utilities" -> Settings > User Utilities) hosts ' . count($tabs) . ' tab(s): ' . implode(', ', $tabs) . "\n";
+    if (count($tabs) !== count($header) - 1 - $navButtons) { echo "  FAIL: every non-landing page needs a distinct tab rank\n"; $bad++; }
+    echo '  ok /' . $landing . ' (Menu="Utilities" -> Settings > User Utilities) hosts ' . count($tabs) . ' tab(s): ' . implode(', ', $tabs)
+        . ' + ' . $navButtons . " optional nav button(s)\n";
     // Plugins page row: ShowPlugins.php builds href="/$launch", so a leading slash is wrong
     preg_match('/<!ENTITY\s+launch\s+"([^"]*)">/', (string)file_get_contents($ROOT . '/3u.plg'), $m);
     $launch = $m[1] ?? '';
@@ -430,7 +434,7 @@ if (!str_contains($rawJs, 'data-tu-bit="1"')) { echo "  FAIL: the delivery bitma
 // section order: Schedule leads and the GitHub API section closes the panel
 preg_match_all('/<legend>([^<]*)<\/legend>/', $rawJs, $legM);
 $legends = $legM[1];
-$expectedLegends = ['Schedule', 'Auto-updates', 'Notifications', 'API Tokens'];
+$expectedLegends = ['Schedule', 'Auto-updates', 'Notifications', 'Interface', 'API Tokens'];
 if ($legends !== $expectedLegends) {
     echo '  FAIL: settings sections out of order: ' . implode(', ', $legends) . "\n"; $bad++; $shapeBad++;
 }
@@ -456,7 +460,7 @@ if ($shapeBad === 0) echo "  ok (per-type release ages, monthly offered, presets
 
 echo "== default-settings.json sanity ==\n";
 $d = threeu_json_read($ROOT . '/source/default-settings.json');
-$expectKeys = ['version', 'plugins', 'containers', 'schedule', 'autoUpdate', 'notify', 'releaseAge', 'github', 'dockerhub'];
+$expectKeys = ['version', 'plugins', 'containers', 'schedule', 'autoUpdate', 'notify', 'releaseAge', 'sidebar', 'github', 'dockerhub'];
 if (!is_array($d)) { echo "  FAIL: unparseable\n"; $bad++; }
 else {
     $missing = array_diff($expectKeys, array_keys($d));

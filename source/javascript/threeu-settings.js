@@ -423,6 +423,14 @@
       '</div>' +
       '</fieldset>';
 
+    /* Interface */
+    html += '<fieldset><legend>Interface</legend><div class="thu-grid">' +
+      row('Sidebar icon',
+        'Show a 3U shortcut icon in the Unraid sidebar. Reload the webGUI after changing it.',
+        '<label class="thu-check"><input type="checkbox" data-path="sidebar.enabled" data-bool="1"' + (get(s, 'sidebar.enabled') ? ' checked' : '') + '>Show 3U in the sidebar</label>') +
+      '</div>' +
+      '</fieldset>';
+
     /* API Tokens (both are optional, both write-only). */
     html += '<fieldset><legend>API Tokens</legend><div class="thu-grid thu-grid-tokens">' +
       rowHtml('Docker Hub Username', '',

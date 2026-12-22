@@ -352,8 +352,10 @@ ok(/data-tu-bit="1"/.test(html) && /data-tu-bit="4"/.test(html),
 ok(hintsUnderKeys(html), 'every setting subtext is rendered inside its key cell');
 ok(/GitHub Token<span class="thu-hint">/.test(html), 'the GitHub key carries its subtext under the key');
 const legends = (html.match(/<legend>[^<]*<\/legend>/g) || []).map((l) => l.replace(/<\/?legend>/g, ''));
-ok(legends.join('|') === 'Schedule|Auto-updates|Notifications|API Tokens',
+ok(legends.join('|') === 'Schedule|Auto-updates|Notifications|Interface|API Tokens',
   'Schedule leads and API Tokens closes the panel');
+ok(/<label data-tu-key="Sidebar icon"[\s\S]*?data-path="sidebar\.enabled"/.test(html),
+  'the Interface section carries the sidebar icon toggle');
 ok(/data-path="releaseAge\.pluginMinDays"/.test(html) && /data-path="releaseAge\.imageMinDays"/.test(html),
   'the panel renders one release-age control per item type');
 

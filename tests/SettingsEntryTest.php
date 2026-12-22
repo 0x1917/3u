@@ -117,6 +117,17 @@ final class SettingsEntryTest {
             'the section is Type="menu", so it renders a panel per child page');
     }
 
+    /** The landing tab reads Home while the Settings entry stays labelled 3U. */
+    public static function testTheLandingTabIsRelabelledHome(): void {
+        $file = dirname(__DIR__) . '/source/pages/ThreeU.page';
+        [$header, $body] = explode("\n---\n", (string)file_get_contents($file), 2);
+        $page = @parse_ini_string($header);
+        T::eq('3U', $page['Title'] ?? null, 'the page Title stays 3U for the Settings entry');
+        T::ok(str_contains($body, "nodeValue.trim() === '3U'")
+            && str_contains($body, "replace('3U', 'Home')"),
+            'the tab bar label is renamed to Home');
+    }
+
     public static function testThe3uEntryIsUnderUserUtilities(): void {
         $site = self::site();
         $children = self::findPages($site, self::SECTION);

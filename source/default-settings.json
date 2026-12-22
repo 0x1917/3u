@@ -9,6 +9,7 @@
     "bitmask": 5
   },
   "releaseAge": { "pluginMinDays": 0, "imageMinDays": 0 },
+  "sidebar":    { "enabled": true },
   "github":     { "token": "" },
   "dockerhub":  { "username": "", "token": "" }
 }

@@ -8,7 +8,29 @@ Tabs="true"
          group parent (Type="xmenu") of the ThreeU:<rank> tab pages. The webGUI
          resolves a page by its last path segment, so /ThreeU and /Settings/ThreeU
          both open it. Menu="Utilities" lists it under Settings > User Utilities;
-         never add "Tasks" or "Buttons": those are the Unraid navigation. */ ?>
+         the optional sidebar shortcut is the separate ThreeUSidebar.page. */ ?>
+<script>
+/* The tab bar labels this page from its Title (3U, kept for the Settings
+   entry); the landing tab reads Home. */
+(function () {
+  function rename() {
+    var tabs = document.querySelectorAll('nav.tabs button[role="tab"]');
+    for (var i = 0; i < tabs.length; i++) {
+      var walker = document.createTreeWalker(tabs[i], NodeFilter.SHOW_TEXT);
+      var node;
+      while ((node = walker.nextNode())) {
+        if (node.nodeValue && node.nodeValue.trim() === '3U') {
+          node.nodeValue = node.nodeValue.replace('3U', 'Home');
+        }
+      }
+    }
+  }
+  rename();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', rename);
+  }
+})();
+</script>
 <link type="text/css" rel="stylesheet" href="<?php autov('/plugins/3u/sheets/threeu.css'); ?>">
 <script src="<?php autov('/plugins/3u/javascript/threeu.js'); ?>" charset="utf-8"></script>
 

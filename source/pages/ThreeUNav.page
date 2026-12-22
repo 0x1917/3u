@@ -1,0 +1,13 @@
+Menu="Tasks:86"
+Name="3U"
+Title="3U"
+Cond="((json_decode((string)@file_get_contents('/boot/config/plugins/3u/settings.json'), true)['sidebar']['enabled'] ?? null) !== false)"
+---
+<?php /* Sidebar navigation entry for 3U. Unraid's Tasks menu is the primary
+         sidebar list; this page points at it, and the link is redirected to the
+         real tabbed page /ThreeU, which owns the ThreeU:<rank> tabs. */ ?>
+<?php
+if (!headers_sent()) { header('Location: /ThreeU'); exit; }
+?>
+<meta http-equiv="refresh" content="0;url=/ThreeU">
+<script>location.replace('/ThreeU');</script>

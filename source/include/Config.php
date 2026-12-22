@@ -76,7 +76,7 @@ final class Config {
 
     private static function knownKeys(): array {
         return ['version', 'plugins', 'containers', 'schedule', 'autoUpdate',
-                'notify', 'releaseAge', 'github', 'dockerhub'];
+                'notify', 'releaseAge', 'sidebar', 'github', 'dockerhub'];
     }
 
     /** @return array{errors:array<string,string>,warnings:string[]} errors keyed by dotted field path */
@@ -117,6 +117,8 @@ final class Config {
             if (isset($s['notify'][$f]) && !is_bool($s['notify'][$f]))
                 $e["notify.$f"] = 'must be boolean';
         }
+        if (isset($s['sidebar']['enabled']) && !is_bool($s['sidebar']['enabled']))
+            $e['sidebar.enabled'] = 'must be boolean';
         $bitmask = $s['notify']['bitmask'] ?? null;
         if (!is_int($bitmask) || $bitmask < 0 || $bitmask > 7)
             $e['notify.bitmask'] = 'must be an integer 0-7';

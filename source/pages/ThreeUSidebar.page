@@ -1,0 +1,39 @@
+Menu="Buttons"
+Link="3u-navigation-assets"
+Cond="((json_decode((string)@file_get_contents('/boot/config/plugins/3u/settings.json'), true)['sidebar']['enabled'] ?? null) !== false)"
+---
+<?php /* 3U sidebar shortcut assets: a Buttons page body runs in the head of every
+         webGUI page while sidebar.enabled is on. It paints the 3U mark on the
+         Tasks entry (ThreeUNav.page) and points that entry at /ThreeU. */ ?>
+<style>
+#menu .nav-item a[href^='/ThreeU']:before {
+  content: '';
+  display: block;
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  font-size: 0;
+  /* mask with the mark's alpha so the icon takes the link's colour, matching
+     the other sidebar glyphs in resting, hover, and active states */
+  background-color: currentColor;
+  -webkit-mask: url('/plugins/3u/3u.png') center / contain no-repeat;
+  mask: url('/plugins/3u/3u.png') center / contain no-repeat;
+}
+</style>
+<script>
+(function () {
+  function wire() {
+    if (typeof jQuery !== 'function') { return; }
+    jQuery(function () {
+      var a = jQuery("a[href='/ThreeUNav']");
+      if (!a.length) { return; }
+      /* the entry opens the real page, so the tabs under it stay intact */
+      a.attr('href', '/ThreeU').removeAttr('onclick');
+      if (String(location.pathname).indexOf('/ThreeU') === 0) {
+        a.closest('.nav-item').addClass('active');
+      }
+    });
+  }
+  wire();
+})();
+</script>

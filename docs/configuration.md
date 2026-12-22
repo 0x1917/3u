@@ -24,6 +24,7 @@ default, an object merges into it.
 | `notify.bitmask`           | integer | `5`         | Delivery: 1 browser, 2 email, 4 agents                          |
 | `releaseAge.pluginMinDays` | integer | `0`         | Minimum plugin release age before auto-update; `0` turns it off |
 | `releaseAge.imageMinDays`  | integer | `0`         | Minimum image release age before auto-update; `0` turns it off  |
+| `sidebar.enabled`          | boolean | `true`      | Show a 3U shortcut icon in the Unraid sidebar                   |
 | `github.token`             | string  | `""`        | Optional GitHub token for release notes                         |
 | `dockerhub.username`       | string  | `""`        | Docker Hub username the token belongs to                        |
 | `dockerhub.token`          | string  | `""`        | Optional Docker Hub token for registry pulls                    |
@@ -41,7 +42,7 @@ file unchanged and returns an error for each bad field.
 | `*.ignored`                                             | Ids matching `^[A-Za-z0-9][A-Za-z0-9._-]*$` |
 | `schedule.preset`                                       | One of the six presets                      |
 | `schedule.cron`                                         | A valid five-field cron expression          |
-| `autoUpdate.*`, `notify.enabled`                        | Boolean                                     |
+| `autoUpdate.*`, `notify.enabled`, `sidebar.enabled`      | Boolean                                     |
 | `notify.bitmask`                                        | Integer 0 to 7                              |
 | `releaseAge.*`                                          | Integer 0 to 365                            |
 | `github.token`, `dockerhub.token`, `dockerhub.username` | String (no other keys in its section)       |

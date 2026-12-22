@@ -68,6 +68,8 @@ FRONTEND=(
   usr/local/emhttp/plugins/3u/ThreeUContainers.page
   usr/local/emhttp/plugins/3u/ThreeUPlugins.page
   usr/local/emhttp/plugins/3u/ThreeUSettings.page
+  usr/local/emhttp/plugins/3u/ThreeUSidebar.page
+  usr/local/emhttp/plugins/3u/ThreeUNav.page
   usr/local/emhttp/plugins/3u/sheets/threeu.css
   usr/local/emhttp/plugins/3u/javascript/threeu.js
   usr/local/emhttp/plugins/3u/javascript/threeu-settings.js
