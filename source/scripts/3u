@@ -62,6 +62,10 @@ case 'update': {
         threeu_log('warn', sprintf('busy (pid %d)', threeu_running_pid($P)));
         exit(2);
     }
+    /* mark the run so a new tab or a reload sees it; the shutdown handler
+       clears it on every exit, including threeu_done() */
+    threeu_run_begin($P['stateFile'], 'update');
+    register_shutdown_function(function () use ($P): void { threeu_run_end($P['stateFile']); });
     // an id must be one the last check listed: never a stale or forged one
     $scope = $what === 'plugin' ? 'plugins' : 'containers';
     $known = threeu_json_read($P['stateFile'])[$scope] ?? [];
@@ -102,6 +106,8 @@ case 'update-all': {
         threeu_log('warn', sprintf('busy (pid %d)', threeu_running_pid($P)));
         exit(2);
     }
+    threeu_run_begin($P['stateFile'], 'update-all');
+    register_shutdown_function(function () use ($P): void { threeu_run_end($P['stateFile']); });
     // flagged and actionable rows; the age hold gates the automatic phase only
     $config = new Config($P['defaultsFile'], $P['settingsFile']);
     $settings = $config->load();

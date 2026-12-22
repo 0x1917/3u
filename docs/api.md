@@ -44,6 +44,8 @@ varlog directory, docker down), every row is kept.
 | `lastCheck`       | string or null  | ISO 8601 time of the last completed check                                                                                   |
 | `checking`        | boolean         | A check is running                                                                                                          |
 | `checkingPid`     | integer or null | Its process id                                                                                                              |
+| `running`         | boolean         | Any run is running: a check, an update, or an update-all                                                                    |
+| `runningMode`     | string or null  | The live run's mode: `check`, `update`, or `update-all`                                                                     |
 | `caConflict`      | boolean         | Auto Update Applications Plugin also updates items 3U updates automatically                                                 |
 | `otherUpdaters`   | array           | Other tools that check or update what 3U handles, as `{name, action}`; `action` says how to turn it off                     |
 | `settingsDigest`  | string          | Short digest of the active settings                                                                                         |

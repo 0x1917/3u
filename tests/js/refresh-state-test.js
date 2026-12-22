@@ -121,7 +121,7 @@ function statusDoc(over) {
   return Object.assign({
     version: '2026.10.14',
     lastCheck: '2026-10-13T00:00:00Z',
-    checking: false, checkingPid: null, caConflict: false,
+    checking: false, checkingPid: null, running: false, runningMode: null, caConflict: false,
     settingsDigest: 'abc123', lastError: null, counts: { pinned: 1 },
     plugins: [
       { id: 'a.plg', name: 'a', installedVersion: '2026.01.01', upstreamVersion: '2026.02.01',
@@ -429,6 +429,39 @@ eq('Checking\u2026 in progress', mid.bars.plugins.stamp.textContent,
   'the list tabs make the same statement');
 eq('true', mid.chk.getAttribute('aria-busy'), 'the control is busy for a run this page did not start');
 eq('disabled', mid.chk.getAttribute('disabled'), 'and it cannot start a second one');
+
+// a page that loads in the middle of an UPDATE run (reload / another tab): the
+// backend marks the run, so the landing line, the list stamp and the controls
+// all report it even though this tab never pressed a button
+const midUpd = boot(statusDoc({ checking: false, running: true, runningMode: 'update', lastCheck: '2026-10-18T09:00:00Z' }));
+midUpd.flush();
+eq(SPIN + 'Updating\u2026 in progress', midUpd.lastcheck.innerHTML,
+  'a page loaded mid-update says an update is in progress');
+absent(midUpd.lastcheck.innerHTML, 'Last checked', 'and shows no stale stamp');
+eq('Updating\u2026 in progress', midUpd.bars.plugins.stamp.textContent,
+  'the list tabs say the same for an update run');
+eq('Updating\u2026 in progress', midUpd.bars.containers.stamp.textContent,
+  'on every tab, not only the one that started it');
+eq('true', midUpd.chk.getAttribute('aria-busy'), 'the check control is busy during another tab\'s update');
+eq('disabled', midUpd.chk.getAttribute('disabled'), 'and cannot start a run on top of it');
+eq('true', midUpd.bars.plugins.rfr.attributes['aria-busy'],
+  'the list Refresh control is busy too, like a run started here');
+eq('disabled', midUpd.bars.plugins.rfr.getAttribute('disabled'),
+  'and a click on it cannot start a run on top of the update');
+
+// an update-all run names the same state; once the backend clears it, idle returns
+const midAll = boot(statusDoc({ running: true, runningMode: 'update-all', lastCheck: '2026-10-18T09:00:00Z' }));
+midAll.flush();
+eq('Updating\u2026 in progress', midAll.bars.plugins.stamp.textContent,
+  'an update-all run also reads as an update in progress');
+midAll.flush(statusDoc({ running: false, runningMode: null, lastCheck: '2026-10-18T09:05:00Z' }));
+midAll.tick();
+midAll.flush();
+eq('Last checked: Oct 18, 09:05 (25m ago)', midAll.lastcheck.innerHTML,
+  'once the backend clears the run marker the landing line dates the last check again');
+eq(null, midAll.chk.getAttribute('aria-busy'), 'and the control leaves its busy state');
+absent(midAll.bars.plugins.stamp.textContent, 'in progress',
+  'the list stamp stops saying a run is in progress');
 
 // =====================================================================
 // A sub-day age reads in hours, not in a floored "0d"

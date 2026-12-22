@@ -841,6 +841,42 @@ final class ApiProjectionTest {
         T::eq(false, $idle['checking'] ?? null, 'an idle document still reports not running');
     }
 
+    /**
+     * An update run marks itself in state.json while it holds the lock, so a
+     * new tab or a reload (which never pressed the button) sees the run.
+     */
+    public static function testUpdateRunMarkerIsProjectedAsRunning(): void {
+        $idle = self::project(['plugins' => [], 'runningMode' => null, 'runningPid' => null]);
+        T::eq(false, $idle['running'] ?? null, 'an idle document reports no run');
+        T::eq(null, array_key_exists('runningMode', $idle) ? $idle['runningMode'] : 'missing',
+            'and names no mode');
+
+        $check = self::project(['plugins' => [], 'checking' => true, 'checkingPid' => 0]);
+        T::eq(true, $check['running'] ?? null, 'a checking flag reports a run');
+        T::eq('check', $check['runningMode'] ?? null, 'and names the mode check');
+
+        $update = self::project(['plugins' => [], 'runningMode' => 'update', 'runningPid' => 0]);
+        T::eq(true, $update['running'] ?? null, 'an update marker reports a run');
+        T::eq('update', $update['runningMode'] ?? null, 'and names the mode update');
+        T::eq(false, $update['checking'] ?? null, 'without claiming a check is running');
+
+        if (!is_dir('/proc/self')) { T::ok(true, 'skipped pid liveness: no /proc on this host'); return; }
+        $dead = self::deadPid();
+        $stale = self::project(['plugins' => [], 'runningMode' => 'update-all', 'runningPid' => $dead]);
+        T::eq(false, $stale['running'] ?? null, 'an update marker whose pid is gone reports no run');
+        T::eq(null, array_key_exists('runningMode', $stale) ? $stale['runningMode'] : 'missing',
+            'and no mode');
+
+        $proc = proc_open(['bash', '-c', 'exec -a /usr/local/emhttp/plugins/3u/scripts/3u sleep 30'], [], $pipes);
+        $runPid = (int)proc_get_status($proc)['pid'];
+        usleep(100000);
+        $live = self::project(['plugins' => [], 'runningMode' => 'update-all', 'runningPid' => $runPid]);
+        T::eq(true, $live['running'] ?? null, 'an update marker whose pid is alive reports a run');
+        T::eq('update-all', $live['runningMode'] ?? null, 'and keeps its mode');
+        proc_terminate($proc);
+        proc_close($proc);
+    }
+
     /** A pid nothing can be running under: past the highest one in /proc. */
     private static function deadPid(): int {
         $dead = 999999;

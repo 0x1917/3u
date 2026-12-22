@@ -500,6 +500,37 @@ function threeu_check_running(array $state): bool {
     return threeu_pid_running($pid);
 }
 
+/**
+ * The mode of the update run state.json names, or null when none is live.
+ * `threeu_run_begin()` writes the marker as the update runner takes the run
+ * lock, and its shutdown handler clears it; a pid with no runner process is
+ * stale, the same rule the checking flag uses.
+ */
+function threeu_live_run_mode(array $state): ?string {
+    $mode = $state['runningMode'] ?? null;
+    if (!is_string($mode) || $mode === '') { return null; }
+    $pid = isset($state['runningPid']) ? (int)$state['runningPid'] : 0;
+    if ($pid <= 0) { return $mode; }
+    return threeu_pid_running($pid) ? $mode : null;
+}
+
+/** Mark an update run in state.json so another tab or a reload sees it. */
+function threeu_run_begin(string $stateFile, string $mode): void {
+    $state = threeu_json_read($stateFile) ?? [];
+    $state['runningMode'] = $mode;
+    $state['runningPid'] = getmypid();
+    threeu_state_write($stateFile, $state);
+}
+
+/** Clear the run marker this process wrote; another process's marker stands. */
+function threeu_run_end(string $stateFile): void {
+    $state = threeu_json_read($stateFile) ?? [];
+    if ((int)($state['runningPid'] ?? 0) !== getmypid()) { return; }
+    $state['runningMode'] = null;
+    $state['runningPid'] = null;
+    threeu_state_write($stateFile, $state);
+}
+
 /** https://api.github.com only: the token never goes to another host or over cleartext. */
 function threeu_is_github_api(string $url): bool {
     $host = parse_url($url, PHP_URL_HOST);

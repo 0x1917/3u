@@ -191,12 +191,18 @@ case 'get-status':
     usort($containers, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
 
     $count = fn ($rows, $fn) => count(array_filter($rows, $fn));
+    /* the run another tab, a reload or cron sees: a check marks `checking`,
+       an update marks `runningMode`, and a dead pid clears either */
+    $runMode = threeu_live_run_mode($state);
+    if ($runMode === null && threeu_check_running($state)) { $runMode = 'check'; }
     $data = [
         'version' => THREEU_VERSION,
         'lastCheck' => $state['lastCheck'] ?? null,
         // a run that died with checking=true would grey the refresh controls for good
         'checking' => threeu_check_running($state),
         'checkingPid' => $state['checkingPid'] ?? null,
+        'running' => $runMode !== null,
+        'runningMode' => $runMode,
         'caConflict' => threeu_ca_conflict($P, $settings),
         // every other tool that checks or updates what 3U handles, and how to turn it off
         'otherUpdaters' => threeu_other_updaters($P),

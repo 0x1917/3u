@@ -5,6 +5,7 @@
   var RUN_TEXT = {
     started: 'Checking\u2026 started ',      /* + the run's start clock */
     progress: 'Checking\u2026 in progress',  /* a run this page did not start */
+    updateProgress: 'Updating\u2026 in progress', /* an update run this page did not start */
     done: 'Check complete: last checked ',
     failed: 'Check failed: last checked ',
     /* an update run keeps its own wording until it has finished */
@@ -28,15 +29,24 @@
     return m ? m[1] : '';
   }
 
-  /* this page started a check, or the backend says one runs (another tab, cron, a reload) */
+  /* the run the BACKEND reports: this page's own click, another tab, cron, or
+     a reload. '' idle, else the mode (`check`, `update`, `update-all`) */
+  function backendRun() {
+    var s = state.status;
+    if (!s) { return ''; }
+    if (s.running) { return s.runningMode || 'check'; }
+    return s.checking ? 'check' : '';
+  }
+
+  /* this page started a check, or the backend says a check runs */
   function checkRunning() {
     if (runState.state === 'running' && runState.mode === 'check') { return true; }
-    return !!(state.status && state.status.checking);
+    return backendRun() === 'check';
   }
 
   /* any run owns the refresh controls: nothing else starts until it finishes */
   function busyRun() {
-    return runState.state === 'running' || !!(state.status && state.status.checking);
+    return runState.state === 'running' || backendRun() !== '';
   }
 
   /* lastCheck counts only when it belongs to THIS run; an update is dated by
@@ -60,8 +70,12 @@
     if (runState.state === 'failed' && runState.mode === 'check') {
       return '<i class="fa fa-exclamation-triangle thu-warn"></i> ' + RUN_TEXT.failed + esc(checkedWhen());
     }
-    if (state.status && state.status.checking) {
+    var remote = backendRun();
+    if (remote === 'check') {
       return '<i class="fa fa-refresh thu-spin"></i> ' + RUN_TEXT.progress;
+    }
+    if (remote !== '') {
+      return '<i class="fa fa-refresh thu-spin"></i> ' + RUN_TEXT.updateProgress;
     }
     /* an update run leaves the last CHECK time standing: it is still true */
     return 'Last checked: ' + esc(fmt.when(state.status ? state.status.lastCheck : null));
@@ -72,7 +86,9 @@
     if (runState.state === 'running') {
       return (runState.mode === 'check' ? RUN_TEXT.started : RUN_TEXT.updating) + runState.startedClock;
     }
-    if (state.status && state.status.checking) { return RUN_TEXT.progress; }
+    var remote = backendRun();
+    if (remote === 'check') { return RUN_TEXT.progress; }
+    if (remote !== '') { return RUN_TEXT.updateProgress; }
     return 'Last checked: ' + fmt.when(state.status ? state.status.lastCheck : null);
   }
 
