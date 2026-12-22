@@ -51,7 +51,7 @@ function threeu_api_fetch_fixture(): ?callable {
     if (!is_array($map)) return null;
     return function (string $url) use ($map) {
         foreach ($map as $needle => $resp) {
-            if ((string)$needle !== '' && str_contains($url, (string)$needle) && is_array($resp)) {
+            if ((string)$needle !== '' && str_contains($url, (string)$needle) && (is_array($resp) || $resp === false)) {
                 return $resp;
             }
         }
@@ -321,6 +321,38 @@ case 'get-changelog': {
 case 'notify-test':
     echo json_encode(['ok' => true, 'data' => (new Notify($settings))->test()]);
     break;
+
+case 'probe-token': {
+    /* a typed, unsaved token (GitHub or Docker Hub) is tried at once so the
+       Settings field can show whether it works. Nothing is stored or logged, and
+       the token never appears in the answer */
+    $kind = (string)($body['kind'] ?? '');
+    if (!in_array($kind, ['github', 'dockerhub'], true)) {
+        threeu_api_fail('invalid_payload', 'kind must be github|dockerhub');
+    }
+    $token = trim((string)($body['token'] ?? ''));
+    if ($token === '' || preg_match('/[\r\n\0]/', $token)) {
+        threeu_api_fail('invalid_payload', 'token must be a non-empty single line');
+    }
+    // the CLI harness never reaches the network: without a fixture the probe gets no answer
+    $transport = threeu_api_fetch_fixture() ?? (getenv('THREEU_API_TEST') ? fn () => false : null);
+    if ($kind === 'github') {
+        $view = Check::tokenProbeView(
+            threeu_fetch(Check::PROBE_URL, 5, 1048576, $token, $transport), time());
+    } else {
+        $user = trim((string)($body['username'] ?? ''));
+        if (preg_match('/[\r\n\0]/', $user)) threeu_api_fail('invalid_payload', 'username must be one line');
+        if ($user === '') {
+            $view = ['state' => 'warn', 'text' => 'Enter your Docker Hub username'];
+        } else {
+            $view = Check::dockerTokenProbeView(threeu_fetch_full(Check::DOCKER_PROBE_URL,
+                threeu_dockerhub_headers(Check::DOCKER_PROBE_URL, $user, $token),
+                5, 1048576, 'GET', [], $transport));
+        }
+    }
+    echo json_encode(['ok' => true, 'data' => $view]);
+    break;
+}
 
 case 'set-ignore': {
     // the ignore list is in settings.json on flash; the flag is recomputed live

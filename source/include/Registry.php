@@ -50,6 +50,8 @@ final class Registry {
     private string $dockerhubToken = '';
     /** The Docker Hub username the token belongs to; Docker Hub auth needs both. */
     private string $dockerhubUsername = '';
+    /** Docker Hub answered 401 to the credential: the rest of this run pulls anonymously. */
+    private bool $dockerhubRejected = false;
     /** @var ?string what a failed scan may cache: an error kind, '' (partial: store nothing), null (complete) */
     private ?string $reverseMiss = null;
     /** @var ?int 429 retries left in the scan in flight; null outside a scan */
@@ -746,14 +748,33 @@ final class Registry {
         $tok = null;
         if ($url !== null) {
             // the Docker Hub credential rides the Docker Hub token realm only
-            $res = $this->fetch($url, threeu_dockerhub_headers($url, $this->dockerhubUsername, $this->dockerhubToken));
+            $headers = threeu_dockerhub_headers($url, $this->dockerhubUsername, $this->dockerhubToken);
+            $res = $this->fetch($url, $headers);
+            /* a 401 to a request that carried the credential means Docker Hub refused
+               it, not the repo: say so once and ask again anonymously */
+            if ($res !== false && (int)($res['code'] ?? 0) === 401 && $headers !== []) {
+                $this->dropDockerhubCredential();
+                $res = $this->fetch($url, []);
+            }
             if ($res !== false && (int)$res['code'] < 400) {
-                $d = json_decode($res['body'], true);
+                $d = json_decode((string)($res['body'] ?? ''), true);
                 $t = is_array($d) ? ($d['token'] ?? $d['access_token'] ?? null) : null;
                 if (is_string($t) && $t !== '') $tok = $t;
             }
         }
         return $this->tokens[$key] = $tok;
+    }
+
+    /**
+     * Stop sending the Docker Hub credential for the rest of this run, with one
+     * warning that names the cause and where to fix it (never the credential).
+     */
+    public function dropDockerhubCredential(): void {
+        if ($this->dockerhubToken === '' || $this->dockerhubRejected) return;
+        $this->dockerhubToken = '';
+        $this->dockerhubRejected = true;
+        threeu_log('warn', 'Docker Hub rejected the saved API token (HTTP 401: mistyped, expired, revoked, or wrong username). '
+            . 'Reading images anonymously.');
     }
 
     private function json(string $url, array $headers, string $ckey): ?array {

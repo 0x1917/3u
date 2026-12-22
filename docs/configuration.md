@@ -108,12 +108,31 @@ are never held.
 
 ## GitHub token
 
-GitHub is used for release notes only; versions come from image registries.
-Release notes from Codeberg need no token: Codeberg allows 2,000 requests every
-10 minutes, and the GitHub token is never sent there.
-Anonymous access allows about 60 requests an hour, and a token about 5,000. A
-check makes one request per repository with an update. Hitting the limit only
-hides release notes.
+GitHub supplies release notes and release dates. Plugin versions come from the
+upstream plugin manifest and container versions from image registries. Release
+notes from Codeberg need no token: Codeberg allows 2,000 requests every 10
+minutes, and the GitHub token is never sent there.
+Anonymous access allows 60 requests an hour, and a token 5,000 per hour per
+user; every tool that uses the same token shares that budget.
+
+What counts against the limit:
+- Each request to `api.github.com` that carries the token counts as one
+  request. `GET /rate_limit`, used by the token probe at the start of a check,
+  costs nothing against the primary limit.
+- Requests follow what 3U asks about, not how many items are listed. Containers
+  from one repository share one release-list request, and an up-to-date
+  container normally needs none (a tag lookup is added only when the image
+  names no version).
+- Cached answers cost nothing: release lists and tag maps last 24 hours. A
+  check asks again for a repository whose cache expired, and for each
+  repository with an update so the changelog opens from that cache.
+- Plugin `.plg` downloads through `github.com` or `raw.githubusercontent.com`
+  are file downloads, not API requests, and never carry the token.
+
+A 401 (mistyped, expired or revoked token) drops the token for that run with
+one warning, and release notes then read at the anonymous limit. A 403 with
+rate limit headers stops reads from GitHub for the run; any other 403 is per
+repository. Hitting the limit only hides release notes.
 
 The token is sent only to `api.github.com`, as `Authorization: Bearer`, and is
 never logged, notified, or stored outside `settings.json`. The field is
@@ -122,16 +141,33 @@ it, or tick **Remove the saved token**.
 
 ## Docker Hub token
 
-Image versions and digests come from the image registries. A Docker Hub
-credential is optional: Docker Hub limits unauthenticated clients to about 100
-requests every 6 hours, and a signed-in one raises that. A check makes one or
-two registry requests per Docker Hub image with an update; hitting the limit
-leaves those rows on their stored digest for the run.
+Image versions, build dates and digests come from the image registries. A
+Docker Hub credential is optional. Docker Hub has three separate limits:
+
+- **Pull limit:** 100 pulls per 6 hours for unauthenticated clients, per IPv4
+  address or IPv6 /64 subnet; 200 per 6 hours for an authenticated Personal
+  account; unlimited for Pro, Team and Business, subject to fair use.
+  - A pull is counted per manifest GET: one for a normal image, and one per
+    architecture requested for a multi-arch image.
+  - Version checks, manifest HEAD requests (the digest comparisons), token
+    requests and the layer downloads belonging to that pull do not count.
+  - 3U reads a Docker Hub manifest only to get an image's config (an image
+    with an update, or a row Unraid has no digest for); the answer is cached 7
+    days per digest. Containers that share a digest or repo add no extra pull.
+- **Docker Hub API limit:** requests to `hub.docker.com` (the tag pages 3U
+  reads to name a digest) are limited per minute, not per hour, and return 429
+  with `Retry-After`. They do not count as pulls. The tag map is cached 7 days
+  per repository, not per container.
+- **Abuse limit:** all Hub requests from one IPv4 address or IPv6 /64 subnet,
+  in the order of thousands per minute, equal for every account.
 
 Docker Hub signs in with a username and a token together. Both are sent only to
-Docker Hub's registry hosts (`auth.docker.io`, `registry-1.docker.io`), as
-`Authorization: Basic <username:token>`, and are never logged, notified, or
-stored outside `settings.json`. The username is an ordinary field; the token is
+Docker Hub's sign-in endpoint (`auth.docker.io`), as
+`Authorization: Basic <usern...n>`, and are never logged, notified, or
+stored outside `settings.json`. A 401 (mistyped token, revoked token or wrong
+username) drops the credential for that run with one warning, and the rest of
+the run reads anonymously at the 100-per-6-hours limit. A 403 is treated as an
+error, not as a bad credential. The username is an ordinary field; the token is
 write-only, like the GitHub one: leave it empty to keep the saved token, type a
 new one to replace it, or tick **Remove the saved token**.
 

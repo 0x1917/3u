@@ -28,6 +28,8 @@ final class Changelog {
     private ?string $failureForge = null;
     /** One forbidden line per repo, not one per probe. */
     private array $forbiddenLogged = [];
+    /** GitHub answered 401 to the token: the rest of this run reads without it. */
+    private bool $tokenRejected = false;
 
     public function __construct(array $pathOverrides = [], ?callable $fetcher = null,
                                 string $token = '', ?callable $transport = null) {
@@ -51,9 +53,14 @@ final class Changelog {
         $host = strtolower((string)parse_url($url, PHP_URL_HOST));
         $this->halted = isset($this->haltedHosts[$host]);
         if ($this->halted) return false;
-        $res = $this->fetcher !== null
-            ? ($this->fetcher)($url)
-            : threeu_fetch($url, 10, self::MAX_BYTES, $this->token, $this->transport);
+        $res = $this->read($url);
+        /* a 401 to a request that carried the token means GitHub refused the token
+           (mistyped, expired or revoked), not the repo: say so once and go on without it */
+        if (is_array($res) && (int)($res['code'] ?? 0) === 401 && $this->token !== ''
+                && threeu_is_github_api($url)) {
+            $this->dropToken();
+            $res = $this->read($url);
+        }
         if (is_array($res) && self::isRateLimited($res)) {
             $this->haltedHosts[$host] = true;
             $this->failure = 'ratelimited';
@@ -61,6 +68,27 @@ final class Changelog {
         }
         return $res;
     }
+
+    private function read(string $url) {
+        return $this->fetcher !== null
+            ? ($this->fetcher)($url)
+            : threeu_fetch($url, 10, self::MAX_BYTES, $this->token, $this->transport);
+    }
+
+    /**
+     * Stop sending the token for the rest of this instance, with one warning that
+     * names the cause and where to fix it (never the token). The check calls it
+     * when its own /rate_limit probe gets a 401.
+     */
+    public function dropToken(): void {
+        if ($this->token === '' || $this->tokenRejected) return;
+        $this->token = '';
+        $this->tokenRejected = true;
+        threeu_log('warn', 'GitHub rejected the saved API token (HTTP 401: mistyped, expired, or revoked). '
+            . 'Reading release notes without it.');
+    }
+
+    public function tokenRejected(): bool { return $this->tokenRejected; }
 
     /**
      * GitHub answers 403 for both a rate limit and a refused permission: the

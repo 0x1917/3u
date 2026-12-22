@@ -5,9 +5,20 @@
  * Exit codes: 0 ok, 2 busy, 3 partial failures, 4 docker/network down.
  */
 final class Check {
-    private const PROBE_URL = 'https://api.github.com/rate_limit';
+    public const PROBE_URL = 'https://api.github.com/rate_limit';
     /** The Docker Hub pull-token realm the registry reads use; getting a token is free. */
-    private const DOCKER_PROBE_URL = 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/hello-world:pull';
+    public const DOCKER_PROBE_URL = 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/hello-world:pull';
+    /** Classic scopes with a reach worth a warning, in the words of GitHub's scopes page. */
+    private const TOKEN_SCOPE_NOTES = [
+        'repo' => 'read and write access to all your repositories, private ones included',
+        'public_repo' => 'write access to your public repositories',
+        'delete_repo' => 'can delete repositories you administer',
+        'workflow' => 'can change GitHub Actions workflow files',
+    ];
+    public const TOKEN_SCOPE_FIX = '3U needs none of these; a classic token with no scopes ticked is enough.';
+    /** An expiry this close to GitHub's own clock is not believed: GitHub has sent
+     *  the request time in place of a fine-grained token's expiry. */
+    private const TOKEN_SUSPECT_SECONDS = 300;
 
     private array $paths;
     private Inventory $inventory;
@@ -197,6 +208,9 @@ final class Check {
             return 4;
         }
 
+        // what GitHub says about the token; after a 401 the run reads without it
+        $this->checkToken();
+
         // a long silent run reads as hung: each phase announces itself
         // Plugins phase
         $installed = $this->inventory->plugins();
@@ -314,22 +328,169 @@ final class Check {
         return $this->networkUp();
     }
 
+    // The GitHub token: what one /rate_limit answer says about it, and its probe
+
     /**
-     * How the GitHub API sees the configured token, via the same budget-free
-     * /rate_limit probe. Returns [ok, message]: ok is null when the token is unset
-     * (it is optional) or the probe is unreachable (neither is a token verdict),
-     * true when the token authenticates, and false when GitHub rejects it.
+     * PURE: the GitHub-Authentication-Token-Expiration header as a Unix time. Classic
+     * tokens send `2027-03-10 18:09:44 UTC`, fine-grained ones an offset
+     * (`+0100`). Null when absent or not in either shape.
      */
-    public function selftestToken(): array {
-        if ($this->token === '') return [null, 'not set (anonymous, 60/hr)'];
-        $res = $this->fetcher !== null
+    public static function parseTokenExpiry(?string $header): ?int {
+        $h = trim((string)$header);
+        if (preg_match('/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) (UTC|[+-]\d{4})$/', $h, $m) !== 1) return null;
+        $tz = $m[3] === 'UTC' ? '+0000' : $m[3];
+        $d = DateTimeImmutable::createFromFormat('Y-m-d H:i:s O', "{$m[1]} {$m[2]} {$tz}");
+        $err = DateTimeImmutable::getLastErrors();
+        if ($d === false || (is_array($err) && ($err['warning_count'] > 0 || $err['error_count'] > 0))) return null;
+        return $d->getTimestamp();
+    }
+
+    /**
+     * PURE: X-OAuth-Scopes as a list; null when GitHub sent no such header (a
+     * fine-grained token has permissions, not scopes), [] when it is empty (a
+     * classic token with nothing ticked).
+     */
+    public static function parseTokenScopes(?string $header): ?array {
+        if ($header === null) return null;
+        $out = [];
+        foreach (explode(',', $header) as $s) {
+            $s = strtolower(trim($s));
+            if ($s !== '' && preg_match('/^[a-z0-9_:]+$/', $s) === 1) $out[] = $s;
+        }
+        return array_values(array_unique($out));
+    }
+
+    /** PURE: one line per scope 3U does not need, with what it allows. */
+    public static function tokenScopeWarnings(?array $scopes): array {
+        $out = [];
+        foreach ($scopes ?? [] as $s) {
+            if (isset(self::TOKEN_SCOPE_NOTES[$s])) {
+                $note = self::TOKEN_SCOPE_NOTES[$s];
+            } elseif (str_starts_with($s, 'admin:')) {
+                $note = 'full control of ' . substr($s, 6) . ' (read, write and delete)';
+            } else {
+                $note = 'more access than reading public release notes needs';
+            }
+            $out[] = "{$s}: {$note}";
+        }
+        return $out;
+    }
+
+    /** PURE: whole days from $now to $ts, rounded down; 0 on the last day. */
+    public static function tokenDaysLeft(int $ts, int $now): int {
+        return intdiv(max(0, $ts - $now), 86400);
+    }
+
+    /**
+     * PURE: what one /rate_limit answer says about the token. $res is threeu_fetch's
+     * result (false: no answer). result: ok, rejected, error or unreachable.
+     * @return array{result:string,code:int,limit:?int,expiry:string,expires:?int,scopes:?array}
+     */
+    public static function fromTokenProbe($res, int $now): array {
+        $out = ['result' => 'unreachable', 'code' => 0, 'limit' => null, 'expiry' => 'unknown',
+                'expires' => null, 'scopes' => null];
+        if (!is_array($res)) return $out;
+        $code = (int)($res['code'] ?? 0);
+        $out['code'] = $code;
+        // 401 is GitHub's answer to an expired, revoked or mistyped token
+        if ($code === 401) { $out['result'] = 'rejected'; return $out; }
+        if ($code !== 200) { $out['result'] = 'error'; return $out; }
+        $out['result'] = 'ok';
+        $h = is_array($res['headers'] ?? null) ? $res['headers'] : [];
+        $data = json_decode((string)($res['body'] ?? ''), true);
+        $limit = is_array($data) ? ($data['resources']['core']['limit'] ?? null) : null;
+        $out['limit'] = is_int($limit) ? $limit : null;
+        $out['scopes'] = self::parseTokenScopes(isset($h['x-oauth-scopes']) ? (string)$h['x-oauth-scopes'] : null);
+        if (!array_key_exists('github-authentication-token-expiration', $h)) {
+            // GitHub sends the header only for a token that expires
+            $out['expiry'] = 'never';
+            return $out;
+        }
+        $exp = self::parseTokenExpiry((string)$h['github-authentication-token-expiration']);
+        $date = isset($h['date']) ? strtotime((string)$h['date']) : false;
+        $clock = $date !== false ? $date : $now;
+        if ($exp !== null && $exp - $clock > self::TOKEN_SUSPECT_SECONDS) {
+            $out['expiry'] = 'date';
+            $out['expires'] = $exp;
+        }
+        return $out;
+    }
+
+    /**
+     * PURE: what the Settings field shows beside the token: state (ok, warn,
+     * error) and one short line. $res is threeu_fetch's result (false: no
+     * answer). Never names the token.
+     * @return array{state:string,text:string}
+     */
+    public static function tokenProbeView($res, int $now): array {
+        $p = self::fromTokenProbe($res, $now);
+        if ($p['result'] === 'rejected') {
+            return ['state' => 'error', 'text' => 'Rejected (HTTP ' . $p['code'] . ')'];
+        }
+        if ($p['result'] === 'unreachable') {
+            return ['state' => 'warn', 'text' => 'GitHub unreachable; not checked'];
+        }
+        if ($p['result'] === 'error') {
+            return ['state' => 'warn', 'text' => 'GitHub error (HTTP ' . $p['code'] . ')'];
+        }
+        return ['state' => 'ok', 'text' => 'Valid'];
+    }
+
+    /**
+     * PURE: what the Settings field shows beside the Docker Hub token: state and
+     * one short line. $res is threeu_fetch_full's result (false: no answer).
+     * @return array{state:string,text:string}
+     */
+    public static function dockerTokenProbeView($res): array {
+        if (!is_array($res)) return ['state' => 'warn', 'text' => 'Docker Hub unreachable; not checked'];
+        $code = (int)($res['code'] ?? 0);
+        if ($code === 401 || $code === 403) {
+            return ['state' => 'error', 'text' => 'Rejected (HTTP ' . $code . ')'];
+        }
+        if ($code !== 200) return ['state' => 'warn', 'text' => 'Docker Hub error (HTTP ' . $code . ')'];
+        return ['state' => 'ok', 'text' => 'Valid'];
+    }
+
+    /** One /rate_limit answer for the token: it costs no rate limit. */
+    private function probeToken() {
+        return $this->fetcher !== null
             ? ($this->fetcher)(self::PROBE_URL)
             : threeu_fetch(self::PROBE_URL, 5, 1048576, $this->token, $this->transport);
-        if ($res === false) return [null, 'unreachable'];
+    }
+
+    /**
+     * Ask GitHub about the token once per check: a 401 drops the token for this
+     * run (one warning), so release notes still come at the anonymous limit.
+     */
+    private function checkToken(): void {
+        if ($this->token === '') return;
+        $res = $this->probeToken();
+        if (is_array($res) && (int)($res['code'] ?? 0) === 401) $this->changelog->dropToken();
+    }
+
+    /**
+     * How the GitHub API sees the configured token, via the same budget-free
+     * /rate_limit probe. Returns [ok, message, warnings]: ok is null when the
+     * token is unset (it is optional) or the probe is unreachable (neither is a
+     * token verdict), true when the token authenticates, and false when GitHub
+     * rejects it. The message adds the expiry; warnings name every classic scope
+     * 3U does not need.
+     */
+    public function selftestToken(): array {
+        if ($this->token === '') return [null, 'not set (anonymous, 60/hr)', []];
+        $res = $this->probeToken();
+        if ($res === false) return [null, 'unreachable', []];
         $code = (int)($res['code'] ?? 0);
-        if ($code === 401 || $code === 403) return [false, 'rejected (HTTP ' . $code . ')'];
-        if ($code !== 200) return [false, 'HTTP ' . $code];
-        return [true, 'OK'];
+        if ($code === 401 || $code === 403) return [false, 'rejected (HTTP ' . $code . ')', []];
+        if ($code !== 200) return [false, 'HTTP ' . $code, []];
+        $p = self::fromTokenProbe($res, time());
+        if ($p['expiry'] === 'never') $expiry = 'never expires';
+        elseif ($p['expiry'] === 'date') $expiry = 'expires ' . gmdate('Y-m-d', (int)$p['expires']) . ' ('
+            . self::tokenDaysLeft((int)$p['expires'], time()) . ' days left)';
+        else $expiry = 'expiry unknown';
+        $warn = array_map(fn ($w) => 'scope ' . $w, self::tokenScopeWarnings($p['scopes']));
+        if ($warn) $warn[] = self::TOKEN_SCOPE_FIX;
+        return [true, 'OK, ' . $expiry, $warn];
     }
 
     /**

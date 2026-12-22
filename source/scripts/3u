@@ -204,10 +204,12 @@ case 'selftest': {
     $say('notify script present', is_file($P['notifyScript']));
     // the GitHub token is optional, but a set one must authenticate; a rejection
     // is a real misconfiguration, so it fails the self test
-    [$tokOk, $tokMsg] = $check->selftestToken();
+    [$tokOk, $tokMsg, $tokWarn] = $check->selftestToken();
     threeu_log($tokOk === false ? 'error' : 'info',
         sprintf('selftest: %-22s %s', 'GitHub token', $tokMsg));
     if ($tokOk === false) $fail++;
+    // scopes 3U does not need are a warning, never a failure: the token still works
+    foreach ($tokWarn as $w) threeu_log('warn', sprintf('selftest: %-22s %s', 'GitHub token', $w));
     // the Docker Hub token is likewise optional; a set one must authenticate
     [$dhOk, $dhMsg] = $check->selftestDockerhubToken();
     threeu_log($dhOk === false ? 'error' : 'info',

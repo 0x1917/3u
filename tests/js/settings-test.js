@@ -222,6 +222,8 @@ function boot(userSettings, extra) {
   const dirty = { flag: false, calls: [] };
   const notify = { calls: 0, queue: [] };
   const settingsCalls = { get: 0, save: 0 };
+  const probeCalls = [];
+  const probeQueue = [];
 
   const ThreeU = {
     state: { status: null, settingsDirty: false },
@@ -238,6 +240,14 @@ function boot(userSettings, extra) {
         sent.push({ action: 'save-settings', settings: s, opts: opts || {} });
         const d = Deferred();
         d.resolve({ cronActive: null });
+        return d.promise();
+      },
+      probeToken(kind, token, username) {
+        probeCalls.push({ kind: kind, token: token, username: username || '' });
+        const d = Deferred();
+        const next = probeQueue.shift();
+        if (next && next.fail) { d.reject(next.fail); }
+        else { d.resolve(next || { state: 'ok', text: 'Works' }); }
         return d.promise();
       }
     },
@@ -273,7 +283,8 @@ function boot(userSettings, extra) {
   const api = new Function('window', 'document', src + '\n;return window.ThreeUSettings;')(windowStub, documentStub);
 
   return {
-    api, root, registry, dirty, notify, sent, settingsCalls, DEFAULTS, windowHandlers,
+    api, root, registry, dirty, notify, sent, settingsCalls, DEFAULTS, windowHandlers, ThreeU,
+    probeCalls, probeQueue,
     /* fire a delegated change on one control, as the page wiring does: the
        generic [data-path] handler first, then the control's own handler
        (the schedule picker redraws its boxes there) */
@@ -866,6 +877,83 @@ ok(!('mode' in savedShape.plugins) && !('selected' in savedShape.plugins),
   'a save carries no plugin track list');
 ok(!('mode' in savedShape.containers) && !('selected' in savedShape.containers),
   'a save carries no container track list');
+
+// ============================================================ Token probe feedback
+/* A typed GitHub or Docker Hub token is probed as it is entered (before any save)
+   and its verdict sits beside the field: green check when it works, amber when
+   the service cannot answer, red when it refuses. Backend text is escaped. */
+{
+  const page = boot(deepClone(DEFAULTS));
+  const slot = (p, kind) => p.registry.find((e) => e.attributes['data-tu-tokencheck'] === kind);
+  ok(!!slot(page, 'github') && !!slot(page, 'dockerhub'), 'both token fields carry a verdict slot');
+
+  eq('', page.api.tokenCheckHtml(null), 'no verdict: nothing beside the field');
+  const good = page.api.tokenCheckHtml({ state: 'ok', text: 'Works, 5,000/hr, never expires' });
+  ok(good.indexOf('fa-check-circle') >= 0 && good.indexOf('thu-ok') >= 0
+    && good.indexOf('Works, 5,000/hr, never expires') >= 0, 'a working token shows a green check and its line');
+  const bad = page.api.tokenCheckHtml({ state: 'error', text: 'Rejected (HTTP 401) <b>' });
+  ok(bad.indexOf('fa-times-circle') >= 0 && bad.indexOf('thu-err') >= 0 && bad.indexOf('&lt;b&gt;') >= 0,
+    'a refusal shows a red cross and the text is escaped');
+  const warn = page.api.tokenCheckHtml({ state: 'warn', text: 'GitHub unreachable; not checked' });
+  ok(warn.indexOf('fa-exclamation-triangle') >= 0 && warn.indexOf('thu-warn') >= 0, 'no verdict reads as a warning');
+
+  // typing the token (no save) probes it once and puts the verdict beside the field
+  page.byPath('github.token').value = '  TESTTOKEN0123  ';
+  page.api.probeTokenNow('github');
+  eq(JSON.stringify([{ kind: 'github', token: 'TESTTOKEN0123', username: '' }]), JSON.stringify(page.probeCalls),
+    'the typed GitHub token is probed trimmed, before any save');
+  ok(/fa-check-circle/.test(slot(page, 'github').innerHTML) && /Works/.test(slot(page, 'github').innerHTML),
+    'the verdict shows beside the GitHub field');
+  eq(0, page.sent.length, 'nothing was saved by the probe');
+
+  // pasting the same token again probes again and shows the answer again
+  page.probeQueue.push({ state: 'ok', text: 'Works, 5,000/hr, never expires' });
+  page.api.probeTokenNow('github');
+  eq(2, page.probeCalls.length, 'pasting the same token again asks again');
+  ok(slot(page, 'github').innerHTML.indexOf('never expires') >= 0, 'and the verdict comes back');
+
+  // clearing the field clears the verdict
+  page.byPath('github.token').value = '';
+  page.api.probeTokenNow('github');
+  eq('', slot(page, 'github').innerHTML, 'an empty field shows nothing');
+  eq(2, page.probeCalls.length, 'and sends no probe');
+
+  // Docker Hub: the username is needed beside the token
+  const dh = boot(deepClone(DEFAULTS));
+  dh.byPath('dockerhub.token').value = 'DOCKERTOKEN1234';
+  dh.api.probeTokenNow('dockerhub');
+  eq(0, dh.probeCalls.length, 'a Docker Hub token without a username sends no probe');
+  ok(/Enter your Docker Hub username/.test(slot(dh, 'dockerhub').innerHTML),
+    'and says the username is missing');
+  dh.byPath('dockerhub.username').value = 'tester';
+  dh.api.probeTokenNow('dockerhub');
+  eq(JSON.stringify([{ kind: 'dockerhub', token: 'DOCKERTOKEN1234', username: 'tester' }]),
+    JSON.stringify(dh.probeCalls), 'with the username the Docker Hub probe carries both');
+  ok(/fa-check-circle/.test(slot(dh, 'dockerhub').innerHTML)
+    && /Works/.test(slot(dh, 'dockerhub').innerHTML), 'and shows the Docker Hub verdict');
+
+  // a slow answer for an old value never overwrites the newer one
+  const slow = boot(deepClone(DEFAULTS));
+  const deferA = Deferred();
+  const deferB = Deferred();
+  let calls = 0;
+  slow.ThreeU.settings.probeToken = function () { calls++; return (calls === 1 ? deferA : deferB).promise(); };
+  slow.byPath('github.token').value = 'TOKEN_A';
+  slow.api.probeTokenNow('github');
+  slow.byPath('github.token').value = 'TOKEN_B';
+  slow.api.probeTokenNow('github');
+  deferB.resolve({ state: 'ok', text: 'Works B' });
+  ok(/Works B/.test(slot(slow, 'github').innerHTML), 'the newer answer shows');
+  deferA.resolve({ state: 'error', text: 'Rejected A' });
+  ok(/Works B/.test(slot(slow, 'github').innerHTML) && !/Rejected A/.test(slot(slow, 'github').innerHTML),
+    'a late answer for the old value is dropped');
+
+  // a save message no longer carries the probe line; the field owns the verdict
+  const saved = boot(deepClone(DEFAULTS));
+  const btn = saved.byAttr('data-tu-save');
+  btn.__handlers.click.call(btn);
+  ok(/saved/.test(saved.saveNote()) && !/Works/.test(saved.saveNote()), 'the save note says only "saved"');
+}
 
 if (failures.length) {
   failures.forEach((f) => console.error('  FAIL: ' + f));

@@ -694,6 +694,10 @@ pre.threeu-console-body {
   word-break: break-all;
 }
 
+/* warn lines read amber and error lines red in the console pane */
+.thu-console-warn { color: var(--tu-amber); }
+.thu-console-error { color: var(--tu-red); }
+
 /* run-log lines wrap at words; only a token wider than the pane breaks, so
    no horizontal scrollbar appears */
 pre.threeu-changelog {
@@ -1212,6 +1216,11 @@ pre.threeu-changelog a:hover,
 
 .thu-ok { color: var(--tu-green); }
 .thu-warn { color: var(--tu-amber); }
+.thu-err { color: var(--tu-red); }
+
+/* the token probe verdict beside its field: a check, a warning or a refusal */
+.threeu-settings .thu-tokencheck { display: inline-block; margin-left: 8px; vertical-align: middle; font-size: 12px; }
+.threeu-settings .thu-tokencheck:empty { display: none; }
 
 /* Misc */
 

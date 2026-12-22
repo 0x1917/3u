@@ -193,6 +193,9 @@
   var LOADED = null;      /* the last settings object the backend served */
   var TOKEN_SET = false;  /* a token is stored; its value never reaches the page */
   var DOCKERHUB_TOKEN_SET = false; /* the Docker Hub token is stored; likewise write-only */
+  var TOKEN_CHECK = { github: null, dockerhub: null }; /* what the token probe said */
+  var TOKEN_TIMERS = { github: null, dockerhub: null };
+  var TOKEN_SEQ = { github: 0, dockerhub: 0 };
   var CRON_ACTIVE = null; /* the cron line active on this server */
   var DIRTY_SHOWN = false;/* the "unsaved changes" note is on screen */
   var SAVE_FLOAT = false; /* the save button floats at the viewport foot */
@@ -358,6 +361,9 @@
   function buildForm() {
     var root = document.getElementById('threeu-settings');
     if (!root) { return; }
+    TOKEN_CHECK = { github: null, dockerhub: null };
+    TOKEN_SEQ.github++;
+    TOKEN_SEQ.dockerhub++;
     var s = LOADED || {};
 
     var preset = get(s, 'schedule.preset') || 'weekly';
@@ -426,18 +432,22 @@
         errSpan('dockerhub.username')) +
       rowHtml('Docker Hub Token',
         'Docker Hub limits unauthenticated clients to <a href="' + DOCKER_PULLS_DOC + '" target="_blank" rel="noopener noreferrer">100 requests per 6 hours</a>.' +
+        ' With an API token, the rate limit is increased to 200 requests per 6 hours.' +
         ' To generate a token, go to Docker Hub > Account Settings > Personal access tokens > Generate new token (default settings).',
         '<input type="password" autocomplete="off" class="thu-token" data-path="dockerhub.token" value=""' +
         ' placeholder="' + (DOCKERHUB_TOKEN_SET ? TOKEN_MASK : 'optional: raises the pull rate limit') + '">' +
+        '<span class="thu-tokencheck" data-tu-tokencheck="dockerhub" aria-live="polite"></span>' +
         (DOCKERHUB_TOKEN_SET ? ' <label class="thu-cleartoken"><input type="checkbox" data-tu-cleardockerhubtoken>Remove the saved token</label>' : '') +
         errSpan('dockerhub.token')) +
       rowHtml('GitHub Token',
         'GitHub limits unauthenticated clients to <a href="' + GH_RATE_DOC + '" target="_blank" rel="noopener noreferrer">60 requests per hour</a>.' +
+        ' With an API token, the rate limit is increased to 5,000 requests per hour.' +
         ' To generate a token, go to GitHub > Settings > Developer Settings > Personal access tokens > Fine-grained tokens > Generate new token (default settings).',
         /* write-only: the field starts empty and empty keeps the stored token; a
            stored token shows the mask */
         '<input type="password" autocomplete="off" class="thu-token" data-path="github.token" value=""' +
         ' placeholder="' + (TOKEN_SET ? TOKEN_MASK : 'optional: raises the API rate limit') + '">' +
+        '<span class="thu-tokencheck" data-tu-tokencheck="github" aria-live="polite"></span>' +
         (TOKEN_SET ? ' <label class="thu-cleartoken"><input type="checkbox" data-tu-cleartoken>Remove the saved token</label>' : '') +
         errSpan('github.token')) +
       '</div></fieldset>';
@@ -678,6 +688,18 @@
     });
     $('[data-tu-save]', root).off('click').on('click', function () { doSave(); return false; });
     $('[data-tu-testnotify]', root).off('click').on('click', function () { doTestNotify(); return false; });
+    /* a token typed or pasted into either field is probed after a short pause,
+       so the verdict appears before the save; the Docker Hub probe also needs
+       its username */
+    $(root).on('input.threeu', '[data-path="github.token"]', function () {
+      scheduleTokenProbe('github');
+    });
+    $(root).on('input.threeu', '[data-path="dockerhub.token"]', function () {
+      scheduleTokenProbe('dockerhub');
+    });
+    $(root).on('input.threeu', '[data-path="dockerhub.username"]', function () {
+      if (tokenFieldValue('dockerhub.token') !== '') { scheduleTokenProbe('dockerhub'); }
+    });
     syncCronSection(root);
     syncNotifySection(root);
   }
@@ -726,6 +748,64 @@
         saveMsg('<i class="fa fa-exclamation-circle"></i> ' + esc((err && err.message) || 'save rejected'), 'thu-warn');
       });
     }
+  }
+
+  /* What the token probe said beside the field: a green check when it works, amber
+     when the service cannot answer, red when it refuses the token. Text from the
+     backend is escaped; the token itself never enters this markup. */
+  function tokenCheckHtml(v) {
+    if (!v || !v.text) { return ''; }
+    var icon = { ok: 'fa-check-circle', warn: 'fa-exclamation-triangle', error: 'fa-times-circle' }[v.state] || 'fa-question-circle';
+    var cls = { ok: 'thu-ok', warn: 'thu-warn', error: 'thu-err' }[v.state] || '';
+    return '<span class="' + cls + '"><i class="fa ' + icon + '"></i> ' + esc(v.text) + '</span>';
+  }
+
+  function setTokenCheck(kind, v) {
+    TOKEN_CHECK[kind] = v || null;
+    var root = document.getElementById('threeu-settings');
+    if (!root || typeof root.querySelector !== 'function') { return; }
+    var slot = root.querySelector('[data-tu-tokencheck="' + kind + '"]');
+    if (slot) { slot.innerHTML = tokenCheckHtml(TOKEN_CHECK[kind]); }
+  }
+
+  function tokenFieldValue(path) {
+    var root = document.getElementById('threeu-settings');
+    if (!root || typeof root.querySelector !== 'function') { return ''; }
+    var el = root.querySelector('[data-path="' + path + '"]');
+    return (el && typeof el.value === 'string') ? el.value.trim() : '';
+  }
+
+  /* Probe the typed, unsaved token (never stored, never logged) and put the
+     verdict beside its field. An answer that arrives after the field changed is
+     dropped, so a slow probe cannot overwrite a newer one. */
+  function probeTokenNow(kind) {
+    var token = tokenFieldValue(kind + '.token');
+    if (token === '') { setTokenCheck(kind, null); return; }
+    var user = '';
+    if (kind === 'dockerhub') {
+      user = tokenFieldValue('dockerhub.username');
+      if (user === '') { setTokenCheck(kind, { state: 'warn', text: 'Enter your Docker Hub username' }); return; }
+    }
+    if (!window.ThreeU || !window.ThreeU.settings || typeof window.ThreeU.settings.probeToken !== 'function') { return; }
+    var seq = ++TOKEN_SEQ[kind];
+    window.ThreeU.settings.probeToken(kind, token, user)
+      .done(function (data) {
+        if (seq !== TOKEN_SEQ[kind] || tokenFieldValue(kind + '.token') !== token) { return; }
+        setTokenCheck(kind, data || null);
+      })
+      .fail(function (err) {
+        if (seq !== TOKEN_SEQ[kind]) { return; }
+        setTokenCheck(kind, { state: 'warn', text: (err && err.message) ? String(err.message) : 'Check failed' });
+      });
+  }
+
+  /* Typing and pasting wait for a short pause before one probe goes out */
+  function scheduleTokenProbe(kind) {
+    if (TOKEN_TIMERS[kind]) { clearTimeout(TOKEN_TIMERS[kind]); }
+    TOKEN_TIMERS[kind] = setTimeout(function () {
+      TOKEN_TIMERS[kind] = null;
+      probeTokenNow(kind);
+    }, 500);
   }
 
   /* exit 0 means the notification was created; anything else (127: no notify
@@ -825,6 +905,8 @@
     syncNotifySection: syncNotifySection,
     canonical: canonical,
     isDirty: isDirty,
+    tokenCheckHtml: tokenCheckHtml,
+    probeTokenNow: probeTokenNow,
     testNotificationFeedback: testNotificationFeedback,
     _init: init
   };

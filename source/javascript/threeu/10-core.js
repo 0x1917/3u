@@ -139,6 +139,10 @@
       var d = api('save-settings', body);
       d.done(function () { state.settings = s; });
       return d.promise();
+    },
+    /* probe a typed, unsaved token; nothing is stored or logged */
+    probeToken: function (kind, token, username) {
+      return api('probe-token', { kind: kind, token: token, username: username || '' });
     }
   };
 

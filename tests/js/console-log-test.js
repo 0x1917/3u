@@ -287,17 +287,31 @@ ok(lines.every((l) => META_LINE.test(l)),
 ok(modal.innerHTML.indexOf('Installing plugin: appdata.backup') >= 0,
   'the run log still carries every line of the operation');
 
-/* The pane follows the newest line */
-/* the reader never scrolls to the bottom by hand: every write re-pins the
-   pane to its own bottom, and a pane that was scrolled away is pulled back. */
+/* The pane follows the newest line only while the reader is at the bottom */
+/* scrolled up: a new line keeps the reader's place; at the bottom: it follows. */
 pane.scrollHeight = 640;
 pane.scrollTop = 0;
 emit('plugins', log('info', 'line one'));
-eq(640, pane.scrollTop, 'the console pane scrolls to the newest line as it is appended');
+eq(0, pane.scrollTop, 'a pane scrolled up keeps its place when a line is appended');
 pane.scrollHeight = 905;
-pane.scrollTop = 120;
+pane.scrollTop = 905;
 emit('plugins', log('info', 'line two'));
-eq(905, pane.scrollTop, '...and the next line pins it to the bottom again');
+eq(905, pane.scrollTop, 'a pane at the bottom follows the newest line');
+pane.scrollHeight = 950;
+pane.scrollTop = 120;
+emit('plugins', log('info', 'line three'));
+eq(120, pane.scrollTop, 'and scrolling up again holds the view when more lines arrive');
+
+/* warn and error lines carry their level class for colour; info lines do not,
+   and every line stays escaped text */
+emit('plugins', log('warn', 'rate limited <b>x</b>'));
+ok(pane.innerHTML.indexOf('class="thu-console-warn"') >= 0
+  && pane.innerHTML.indexOf('rate limited &lt;b&gt;x&lt;/b&gt;') >= 0,
+  'a warn line is wrapped for the amber colour and stays escaped');
+emit('plugins', log('error', 'network down'));
+ok(pane.innerHTML.indexOf('class="thu-console-error"') >= 0
+  && pane.innerHTML.indexOf('network down') >= 0, 'an error line is wrapped for the red colour');
+ok(pane.innerHTML.indexOf('thu-console-info') < 0, 'info lines stay plain');
 
 /* The dialog narrates its own run only */
 /* the previous update's log is already in the pane */

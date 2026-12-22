@@ -1722,4 +1722,48 @@ final class RegistryTest {
             'the stored map round-trips to the same answer');
         threeu_rrmdir($dir);
     }
+
+    /**
+     * Docker Hub answers 401 to a token request that carried the saved credential
+     * (mistyped, revoked or wrong username): one warning, then the same run asks
+     * anonymously and later repos send no credential.
+     */
+    public static function testADockerhub401DropsTheCredentialWithOneWarning(): void {
+        $dir = threeu_tmpdir('reg401');
+        $tok = 'TESTTOKEN0123';
+        $seen = [];
+        $fetch = function (string $url, array $headers, string $method) use (&$seen) {
+            $seen[] = [$url, $headers];
+            if (str_contains($url, 'auth.docker.io/token')) {
+                return $headers
+                    ? ['body' => '{"details":"incorrect auth"}', 'code' => 401, 'headers' => []]
+                    : self::ok(['token' => 'anon']);
+            }
+            if (str_contains($url, '/manifests/')) {
+                return self::ok(['config' => ['digest' => 'sha256:cfg']], ['docker-content-digest' => 'sha256:' . str_repeat('a', 64)]);
+            }
+            return self::ok([]);
+        };
+        $cache = new Changelog(['stateDir' => $dir, 'cacheFile' => $dir . '/cache.json']);
+        $reg = new Registry($cache, $fetch, null, $tok, 'tester');
+        ob_start();
+        $a = $reg->manifestDigest('acme/app:latest');
+        $b = $reg->manifestDigest('acme/other:latest');
+        $out = (string)ob_get_clean();
+        T::eq('sha256:' . str_repeat('a', 64), $a, 'the lookup still answers, read with an anonymous token');
+        T::eq($a, $b, 'later repos in the same run still read anonymously');
+
+        $auth = array_values(array_filter($seen, fn ($s) => str_contains($s[0], 'auth.docker.io/token')));
+        T::eq(3, count($auth), 'one refused request, then one anonymous request per repo');
+        T::ok(str_starts_with($auth[0][1][0] ?? '', 'Authorization: Basic '), 'the first token request carried the credential');
+        T::eq([], $auth[1][1], 'the retry carries no credential');
+        T::eq([], $auth[2][1], 'no later token request carries it either');
+
+        $warn = array_values(array_filter(T::logLines($out), fn ($l) => $l['level'] === 'warn'));
+        T::eq(1, count($warn), 'one warning for the whole run, not one per repo');
+        T::ok(str_contains($warn[0]['msg'] ?? '', 'Docker Hub rejected the saved API token (HTTP 401: mistyped, expired, revoked, or wrong username). Reading images anonymously.'),
+            'it names the credential as the cause and says the run reads anonymously');
+        T::ok(!str_contains($out, $tok), 'the log never holds the token');
+        threeu_rrmdir($dir);
+    }
 }

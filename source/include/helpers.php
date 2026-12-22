@@ -498,10 +498,12 @@ function threeu_fetch(string $url, int $timeout = 10, int $maxBytes = 1048576,
  * Returns ['body','code','headers'] or false; header names lowercased.
  */
 function threeu_fetch_full(string $url, array $headers = [], int $timeout = 10,
-                           int $maxBytes = 1048576, string $method = 'GET', array $resolve = []) {
+                           int $maxBytes = 1048576, string $method = 'GET', array $resolve = [],
+                           ?callable $transport = null) {
     if (!filter_var($url, FILTER_VALIDATE_URL)) return false;
     $scheme = parse_url($url, PHP_URL_SCHEME);
     if (!in_array($scheme, ['http', 'https'], true)) return false;
+    if ($transport !== null) return $transport($url, $headers, $timeout, $maxBytes);
     if (!function_exists('curl_init')) return false;
     $headerLines = [];
     $ch = curl_init($url);

@@ -243,8 +243,20 @@
       + ' not shown; console keeps the last ' + CONSOLE_TAIL + ']';
   }
 
-  function consoleText() {
-    return (consoleTrimmed > 0 ? trimNote() + '\n' : '') + consoleBuf.join('\n');
+  /* warn and error lines get their own classes so the pane can colour them;
+     every line is escaped, so the log stays text */
+  function consoleLineHtml(line) {
+    var s = String(line == null ? '' : line);
+    var m = META.exec(s);
+    if (!m || m[1] === 'info') { return esc(s); }
+    return '<span class="thu-console-' + m[1] + '">' + esc(s) + '</span>';
+  }
+
+  function consoleHtml() {
+    var out = [];
+    if (consoleTrimmed > 0) { out.push(esc(trimNote())); }
+    for (var i = 0; i < consoleBuf.length; i++) { out.push(consoleLineHtml(consoleBuf[i])); }
+    return out.join('\n');
   }
 
   /* follow the newest line; the frame callback covers a write during a layout change */
@@ -253,6 +265,26 @@
     if (typeof window.requestAnimationFrame === 'function') {
       window.requestAnimationFrame(function () { el.scrollTop = el.scrollHeight; });
     }
+  }
+
+  /* the reader is at the bottom when no more than a few pixels are below */
+  function atBottom(el) {
+    var ch = (typeof el.clientHeight === 'number') ? el.clientHeight : 0;
+    var sh = (typeof el.scrollHeight === 'number') ? el.scrollHeight : 0;
+    var st = (typeof el.scrollTop === 'number') ? el.scrollTop : 0;
+    return sh - st - ch <= 8;
+  }
+
+  /* follow the newest line only while the reader is at the bottom: a pane
+     scrolled up to read stays where it is when new lines arrive */
+  /* html must already be escaped markup: the console builds it from esc()
+     only, so innerHTML adds the level spans and never raw log text */
+  function paintPre(el, html) {
+    var follow = atBottom(el);
+    var keep = el.scrollTop;
+    el.innerHTML = html;
+    if (follow) { scrollToNewest(el); }
+    else if (el.scrollTop !== keep) { el.scrollTop = keep; }
   }
 
   /* the tail of THIS run only, from the line it began on */
@@ -276,10 +308,9 @@
   var paintedRun = null;
 
   function consoleRender() {
-    var text = consoleText();
+    var html = consoleHtml() + '\n';
     $('pre.threeu-console-body').each(function () {
-      this.innerHTML = esc(text) + '\n';
-      scrollToNewest(this);
+      paintPre(this, html);
     });
     var modal = document.getElementById('threeuModalConsole');
     if (!modal) { return; }
@@ -289,8 +320,7 @@
     paintedModal = modal;
     paintedRun = run;
     /* plain text, never markup: the log comes from the runner and the docker channel */
-    modal.innerHTML = esc(run) + '\n';
-    scrollToNewest(modal);
+    paintPre(modal, esc(run) + '\n');
   }
 
   /* page memory only: a fresh tab starts empty instead of replaying an old run */
