@@ -64,10 +64,10 @@ function extractVars(source, names) {
 const FORM_VARS = ['ENTITIES', 'HEADING_ORNAMENT', 'EMOJI', 'EMOJI_TOKEN', 'MD_HEAD', 'MD_BULLET',
   'MD_NUMBER', 'MD_FENCE', 'MD_RULE', 'MD_QUOTE', 'MD_SETEXT', 'MD_ITEM', 'MD_TABLE_SEP', 'MD_IMG_SIZE',
   'MD_AUTOLINK', 'MD_MEDIA', 'MD_ALERT', 'MD_ALERT_MARK', 'MD_PARK', 'MD_DEF', 'MD_REF', 'MU_TAG', 'DIGEST_TOKEN',
-  'MD_CENTER_DIV', 'MD_CLOSE_DIV',
+  'MD_CENTER_DIV', 'MD_CLOSE_DIV', 'MD_PICTURE_MEDIA', 'MD_PICTURE_SET',
   'MD_MAX_DEPTH'];
 const FORM_FNS = ['esc', 'decodeEntities', 'stripComments', 'headingText', 'emojify', 'linkify', 'autolinkHref',
-  'mdInline', 'mdMedia', 'mdInlineText', 'mdInlineRaw', 'mdRawImg', 'mdTableStart', 'mdCells', 'mdAlign', 'mdListParse',
+  'mdInline', 'mdMedia', 'mdInlineText', 'mdInlineRaw', 'mdRawImg', 'mdRawAttrs', 'mdRawPicture', 'mdTableStart', 'mdCells', 'mdAlign', 'mdListParse',
   'mdListHtml', 'mdRawHtml', 'mdRawHtmlOne', 'mdReferences', 'mdBlock', 'versionHead', 'renderChangelogText'];
 
 function formBundle(extraFns, extraVars) {
@@ -540,6 +540,67 @@ ok(h.indexOf('src="https://x/y.png"') >= 0, 'while its http(s) src still renders
 h = renderChangelogText('###1.0.0\n<span>hi</span>\n');
 ok(h.indexOf('&lt;span&gt;hi&lt;/span&gt;') >= 0 && h.indexOf('<span>') < 0,
   'a non-img raw tag still prints as text');
+
+/* A dark/light logo arrives as <picture> with a <source> and an <img>
+   fallback; GitHub renders the element, so the dialog must not print the tags
+   as text, and the dark source has to survive for the browser to pick it. */
+const THEMED_LOGO = '<p align="center">\n  <picture>\n'
+  + '    <source media="(prefers-color-scheme: dark)" srcset="https://example.com/brand/logo-dark.svg">\n'
+  + '    <img src="https://example.com/brand/logo-light.svg" alt="Example" width="340">\n'
+  + '  </picture>\n</p>\n';
+h = renderChangelogText('###1.0.0\n' + THEMED_LOGO);
+ok(h.indexOf('&lt;picture') < 0 && h.indexOf('&lt;source') < 0,
+  'a <picture> element never prints its tags as text, got ' + h);
+ok(/<picture><source media="\(prefers-color-scheme: dark\)" srcset="https:\/\/example\.com\/brand\/logo-dark\.svg"><img class="thu-md-img" src="https:\/\/example\.com\/brand\/logo-light\.svg" alt="Example" style="width:340px"/.test(h),
+  'the dark source and the fallback image both render, got ' + h);
+ok(/<div class="thu-md-center">[\s\S]*<picture>[\s\S]*<\/picture>[\s\S]*<\/div>/.test(h),
+  'a centred paragraph around it stays centred, got ' + h);
+
+/* A themed badge is an image inside a link: one construct, lifted whole, or
+   the shredded label prints "[…](<a href=…>)" around the picture. */
+const THEMED_BADGE = '<p align="center">\n'
+  + '  <a href="https://example.com/sponsor"><picture>'
+  + '<source media="(prefers-color-scheme: dark)" srcset="https://example.com/brand/sponsor-dark.svg">'
+  + '<img src="https://example.com/brand/sponsor-color.svg" alt="Sponsor" title="Sponsor" width="130" align="middle">'
+  + '</picture></a>\n  &nbsp;\n'
+  + '  <a href="https://example.com/second"><picture>'
+  + '<span></span><img src="https://example.com/brand/second-color.png" alt="Second" height="48">'
+  + '</picture></a>\n</p>\n';
+h = renderChangelogText('###1.0.0\n' + THEMED_BADGE);
+ok(h.indexOf('](<a') < 0 && h.indexOf('&lt;picture') < 0 && h.indexOf('&lt;source') < 0,
+  'a themed badge in a link lifts whole, with no escaped tags left, got ' + h);
+ok(/<a href="https:\/\/example\.com\/sponsor" target="_blank" rel="noreferrer"><picture><source media="\(prefers-color-scheme: dark\)" srcset="https:\/\/example\.com\/brand\/sponsor-dark\.svg"><img class="thu-md-img" src="https:\/\/example\.com\/brand\/sponsor-color\.svg" alt="Sponsor" style="width:130px"/.test(h),
+  'the linked picture keeps its href, its source and its sized image, got ' + h);
+ok((h.match(/<a href=/g) || []).length === 2, 'both linked pictures become anchors, got ' + h);
+ok(h.indexOf('</picture></a>') >= 0, 'and each anchor closes after its picture');
+
+/* The picture path obeys the raw-image safety model: only an http(s) srcset
+   or src counts, and an attribute value cannot break out of its quotes. */
+h = renderChangelogText('###1.0.0\n<picture><source srcset="javascript:alert(1)"><img src="javascript:alert(2)"></picture>\n');
+ok(h.indexOf('<picture') < 0 && h.indexOf('<source') < 0 && h.indexOf('<img') < 0
+  && h.indexOf('&lt;picture') >= 0,
+  'a picture with only javascript: sources stays literal text, got ' + h);
+
+h = renderChangelogText('###1.0.0\n<picture><source media="x&quot; onerror=&quot;alert(1)" srcset="https://example.com/a.svg">'
+  + '<img src="https://example.com/a.png" alt="A"></picture>\n');
+ok(h.indexOf('onerror') < 0 && h.indexOf('alert(1)') < 0,
+  'a malformed media value is dropped, never emitted, got ' + h);
+ok(h.indexOf('<picture>') >= 0 && h.indexOf('<img class="thu-md-img" src="https://example.com/a.png"') >= 0,
+  'while the picture and its fallback image still render, got ' + h);
+
+/* Centred raw HTML keeps its alignment: <p align="center"> and
+   <h3 align="center"> are GitHub-centred blocks, not plain left text. */
+h = renderChangelogText('###1.0.0\n<p align="center">Chat, code and work locally.</p>\n');
+ok(h.indexOf('<div class="thu-md-center"><p>Chat, code and work locally.</p></div>') >= 0,
+  'a centred paragraph renders as a centred block, got ' + h);
+
+h = renderChangelogText('###1.0.0\n<h3 align="center">Run powerful AI.</h3>\n');
+ok(/<div class="thu-md-center"><div class="thu-md-h thu-md-h3">Run powerful AI\.<\/div><\/div>/.test(h),
+  'a centred heading renders as a centred heading block, got ' + h);
+
+h = renderChangelogText('###1.0.0\n<p>left text</p>\n');
+ok(h.indexOf('thu-md-center') < 0 && h.indexOf('<p>left text</p>') >= 0,
+  'an unaligned paragraph stays uncentred, got ' + h);
 
 /* a div is a block boundary, never text: release notes wrap a promo block
    in <div align="center">, which GitHub centres, and every div tag used to

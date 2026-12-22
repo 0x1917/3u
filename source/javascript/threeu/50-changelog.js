@@ -98,37 +98,45 @@
      escaped, so the only markup reaching the browser is the tags built here.
      Not a general markdown engine. */
   /* Images are lifted out before the text passes, so an image URL never meets
-     the linkifier. One construct, three shapes:
+     the linkifier. One construct, five shapes:
        ![alt](src) or ![alt](src "title")   a plain image (" =WxH" is a size)
        [![alt](src)](href)                  a badge
        [<img …>](href)                      a badge mdRawHtmlOne() converted
+       [<picture>…</picture>](href)         a themed badge (dark/light sources)
+       <picture>…</picture>                 a themed image
      Only an http(s) source is an image or a link. Groups: 1 whole, 2 alt /
      3 src / 4 href (badge), 5 tag / 6 href (html badge), 7 alt / 8 src /
-     9 title / 10 single-quoted title. */
-  var MD_MEDIA = /(\[!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)\]\((https?:\/\/[^\s)]+)\)|\[(&lt;img\b[\s\S]*?&gt;)\]\((https?:\/\/[^\s)]+)\)|!\[([^\]]*)\]\((https?:\/\/[^\s)]+)(?:\s+(?:&quot;([^\n]*?)&quot;|&#39;([^\n]*?)&#39;))?\))/g;
+     9 title / 10 single-quoted title, 11 tag / 12 href (picture badge),
+     13 tag (bare picture). */
+  var MD_MEDIA = /(\[!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)\]\((https?:\/\/[^\s)]+)\)|\[(&lt;img\b[\s\S]*?&gt;)\]\((https?:\/\/[^\s)]+)\)|!\[([^\]]*)\]\((https?:\/\/[^\s)]+)(?:\s+(?:&quot;([^\n]*?)&quot;|&#39;([^\n]*?)&#39;))?\)|\[(&lt;picture\b[\s\S]*?&lt;\/picture&gt;)\]\((https?:\/\/[^\s)]+)\)|(&lt;picture\b[\s\S]*?&lt;\/picture&gt;))/g;
 
   /* one MD_MEDIA match -> its element, or null when the src is not http(s) */
   function mdMedia(m) {
-    var img, title;
-    if (m[4] !== undefined) {
-      img = '<img class="thu-md-img" src="' + m[3] + '" alt="' + m[2] + '" loading="lazy" referrerpolicy="no-referrer">';
-    } else if (m[6] !== undefined) {
-      img = mdRawImg(m[5]);
+    var img, title, href;
+    if (m[4] !== undefined || m[6] !== undefined) {
+      href = m[4] !== undefined ? m[4] : m[6];
+      img = m[4] !== undefined
+        ? '<img class="thu-md-img" src="' + m[3] + '" alt="' + m[2] + '" loading="lazy" referrerpolicy="no-referrer">'
+        : mdRawImg(m[5]);
       if (img === null) { return null; }
-    } else {
-      title = m[9] !== undefined ? m[9] : m[10];
-      /* GitHub's sized-image pseudo-title (" =1120x186") is a size, never a tooltip */
-      var dim = /^\s*=\s*(\d+)(?:x(\d+))?\s*$/.exec(title === undefined ? '' : title);
-      if (dim) {
-        return '<img class="thu-md-img" src="' + m[8] + '" alt="' + m[7] + '"'
-          + ' width="' + dim[1] + '"'
-          + (dim[2] === undefined ? '' : ' height="' + dim[2] + '"') + ' loading="lazy" referrerpolicy="no-referrer">';
-      }
-      return '<img class="thu-md-img" src="' + m[8] + '" alt="' + m[7] + '"'
-        + (title === undefined ? '' : ' title="' + title + '"') + ' loading="lazy" referrerpolicy="no-referrer">';
+      return '<a href="' + href + '" target="_blank" rel="noreferrer">' + img + '</a>';
     }
-    return '<a href="' + (m[4] !== undefined ? m[4] : m[6]) + '" target="_blank" rel="noreferrer">'
-      + img + '</a>';
+    if (m[11] !== undefined || m[13] !== undefined) {
+      img = mdRawPicture(m[11] !== undefined ? m[11] : m[13]);
+      if (img === null) { return null; }
+      return m[12] === undefined ? img
+        : '<a href="' + m[12] + '" target="_blank" rel="noreferrer">' + img + '</a>';
+    }
+    title = m[9] !== undefined ? m[9] : m[10];
+    /* GitHub's sized-image pseudo-title (" =1120x186") is a size, never a tooltip */
+    var dim = /^\s*=\s*(\d+)(?:x(\d+))?\s*$/.exec(title === undefined ? '' : title);
+    if (dim) {
+      return '<img class="thu-md-img" src="' + m[8] + '" alt="' + m[7] + '"'
+        + ' width="' + dim[1] + '"'
+        + (dim[2] === undefined ? '' : ' height="' + dim[2] + '"') + ' loading="lazy" referrerpolicy="no-referrer">';
+    }
+    return '<img class="thu-md-img" src="' + m[8] + '" alt="' + m[7] + '"'
+      + (title === undefined ? '' : ' title="' + title + '"') + ' loading="lazy" referrerpolicy="no-referrer">';
   }
 
   function mdInline(s) {
@@ -160,15 +168,23 @@
      an on* handler above all, is dropped. */
   var MD_IMG_SIZE = /^\d+(?:\.\d+)?(?:px|%|em|rem|pt|vw|vh)?$/i;
 
-  function mdRawImg(tag) {
+  /* the named attributes of one escaped raw tag, values still escaped; the
+     first occurrence of a name wins and every other name is dropped */
+  function mdRawAttrs(tag, keep) {
     var re = /([a-zA-Z][a-zA-Z0-9-]*)\s*=\s*(?:&quot;([\s\S]*?)&quot;|&#39;([\s\S]*?)&#39;|([^\s&]+))/g;
-    var attrs = {}, size = ['width', 'height'], style = '', m, name, v, k;
+    var attrs = {}, m, name;
     while ((m = re.exec(tag))) {
       name = m[1].toLowerCase();
-      if (name !== 'src' && name !== 'alt' && name !== 'width' && name !== 'height') { continue; }
+      if (keep.indexOf(name) < 0) { continue; }
       if (Object.prototype.hasOwnProperty.call(attrs, name)) { continue; }
       attrs[name] = m[2] !== undefined ? m[2] : (m[3] !== undefined ? m[3] : m[4]);
     }
+    return attrs;
+  }
+
+  function mdRawImg(tag) {
+    var attrs = mdRawAttrs(tag, ['src', 'alt', 'width', 'height']);
+    var size = ['width', 'height'], style = '', v, k;
     if (!attrs.src || !/^https?:\/\/[^\s]+$/i.test(attrs.src)) { return null; }
     for (k = 0; k < size.length; k++) {
       v = String(attrs[size[k]] == null ? '' : attrs[size[k]]).trim();
@@ -178,6 +194,41 @@
     return '<img class="thu-md-img" src="' + attrs.src + '" alt="'
       + (attrs.alt == null ? '' : attrs.alt) + '"'
       + (style ? ' style="' + style + '"' : '') + ' loading="lazy" referrerpolicy="no-referrer">';
+  }
+
+  /* One escaped raw <picture>…</picture> as an element, or null. Only an
+     http(s) srcset is a source, and its media query and image type stay in
+     fixed shapes; the <img> fallback uses mdRawImg(), so the same attribute
+     rules hold inside a themed image as everywhere else. */
+  var MD_PICTURE_MEDIA = /^[A-Za-z0-9\s():.,\/_-]+$/;
+  var MD_PICTURE_SET = /^https?:\/\/[^\s,]+(?:\s+\d+(?:\.\d+)?[wx])?$/i;
+
+  function mdRawPicture(tag) {
+    var inner = String(tag).replace(/^&lt;picture\b[\s\S]*?&gt;/i, '')
+      .replace(/&lt;\/picture\s*&gt;$/i, '');
+    var re = /&lt;(source|img)\b([\s\S]*?)&gt;/gi, m, attrs, sources = '', img = '', srcset, media, type;
+    while ((m = re.exec(inner))) {
+      if (m[1].toLowerCase() === 'img') {
+        if (img === '') {
+          attrs = mdRawImg(m[2]);
+          if (attrs !== null) { img = attrs; }
+        }
+        continue;
+      }
+      attrs = mdRawAttrs(m[2], ['media', 'type', 'srcset']);
+      srcset = String(attrs.srcset == null ? '' : attrs.srcset).trim();
+      if (!MD_PICTURE_SET.test(srcset)) { continue; }
+      media = attrs.media;
+      if (media !== undefined && !MD_PICTURE_MEDIA.test(media)) { continue; }
+      type = attrs.type;
+      if (type !== undefined && !/^image\/[A-Za-z0-9.+-]+$/i.test(type)) { continue; }
+      sources += '<source'
+        + (media === undefined ? '' : ' media="' + media + '"')
+        + (type === undefined ? '' : ' type="' + type + '"')
+        + ' srcset="' + srcset + '">';
+    }
+    if (sources === '' && img === '') { return null; }
+    return '<picture>' + sources + img + '</picture>';
   }
 
   /* the text passes, on a run with no image in it */
@@ -310,6 +361,16 @@
   }
 
   function mdRawHtmlOne(s) {
+    /* a centred paragraph is a centred block (GitHub keeps align="center"):
+       the open and close tags become a centred div's, so mdBlock rebuilds it
+       with the same class a centred div gets; its body keeps the <p> rule's
+       whitespace folding */
+    s = s.replace(/&lt;p\b([^\n]*?)&gt;([\s\S]*?)&lt;\/p&gt;/gi, function (m, attrs, inner) {
+      if (!/\balign\s*=\s*(?:&quot;|&#39;)?center(?:&quot;|&#39;)?(?:\s|$)/i.test(attrs)) { return m; }
+      return '\n\n&lt;div align=&quot;center&quot;&gt;\n\n'
+        + inner.replace(/[ \t]*\n[ \t]*/g, ' ').replace(/\s+$/, '')
+        + '\n\n&lt;/div&gt;\n\n';
+    });
     /* a <p>'s line breaks are only whitespace: a row of badges stays a row */
     s = s.replace(/&lt;p(?:\s[^\n]*?)?&gt;([\s\S]*?)&lt;\/p&gt;/gi, function (m, inner) {
       return '\n\n' + inner.replace(/[ \t]*\n[ \t]*/g, ' ').replace(/\s+$/, '') + '\n\n';
@@ -331,6 +392,15 @@
     });
     s = s.replace(/&lt;br\s*\/?&gt;/gi, '\n');
     s = s.replace(/&lt;hr\b[^\n]*?&gt;/gi, '\n\n---\n\n');
+    /* a centred heading keeps its centring: the heading becomes markdown
+       inside a centred block, the same shape the centred div produces */
+    s = s.replace(/&lt;h([1-6])\b([^\n]*?)&gt;([\s\S]*?)&lt;\/h\1&gt;/gi, function (m, n, attrs, inner) {
+      if (!/\balign\s*=\s*(?:&quot;|&#39;)?center(?:&quot;|&#39;)?(?:\s|$)/i.test(attrs)) { return m; }
+      return '\n\n&lt;div align=&quot;center&quot;&gt;\n\n'
+        + new Array(Number(n) + 1).join('#') + ' '
+        + inner.replace(/[ \t]*\n[ \t]*/g, ' ').replace(/\s+$/, '')
+        + '\n\n&lt;/div&gt;\n\n';
+    });
     s = s.replace(/&lt;h([1-6])(?:\s[^\n]*?)?&gt;/gi, function (m, n) {
       return '\n\n' + new Array(Number(n) + 1).join('#') + ' ';
     });
