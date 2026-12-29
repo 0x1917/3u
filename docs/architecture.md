@@ -18,6 +18,11 @@ embedded scene, then compressed with `pngquant --quality=85-100` and
 `oxipng -o 4 --strip all`. After editing a source, re-export the PNG under the
 same name.
 
+The [interactive architecture diagram](3u-architecture.html) shows the same
+system as a standalone HTML file, with source citations on every node and
+arrow and notes on the run guards, the policy split and what survives a
+reboot. Open it in a browser.
+
 ## Boundaries
 
 - 3U calls the OS primitives: `plugin checkall`, `plugin update <id>`,
